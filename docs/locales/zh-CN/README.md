@@ -175,6 +175,17 @@ AgentCake 在你的电脑或服务器上根据四类线索判断谁在操作。
 - 改规则或模型时，请附上改动前后运行 `agentcake eval` 的结果。把真人误判为 agent 的数量不能增加。[贡献指南](../../../CONTRIBUTING.md) · [编程智能体指南](../../../AGENTS.md)
 - 发现安全问题，请私下发邮件。[admin@tartini.ai](mailto:admin@tartini.ai) · [安全政策](../../../SECURITY.md)
 
+## 收录 AgentCake 的网站
+
+感谢以下网站收录 AgentCake：
+
+- [Open Source Alternative](https://opensourcealternative.dev/)
+- [Upstar](https://upstar.dev/t/observability/week/2026-11-16)：Observability 第 6 名，2026 年 11 月 16 日当周
+- [Codrops Discover](https://tympanus.net/codrops/discover/agentcake/)
+
+[![Listed on Open Source Alternative](https://opensourcealternative.dev/badges/listed.svg)](https://opensourcealternative.dev/)
+[![Upstar: Observability 第 6 名，2026 年 11 月 16 日当周](https://img.shields.io/badge/upstar-%236%20in%20Observability%20%C2%B7%20week%20of%20Nov%2016%2C%202026-0A8048?style=flat&labelColor=16191E)](https://upstar.dev/t/observability/week/2026-11-16)
+
 ## 许可证
 
 版权归 Tartini AI 所有。[MIT 许可证](../../../LICENSE) · [第三方许可证](../../../THIRD_PARTY.md)
