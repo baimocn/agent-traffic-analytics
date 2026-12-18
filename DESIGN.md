@@ -340,7 +340,7 @@ Three days, because npm lets an author unpublish a new version within 72 hours; 
 | cn | 0.4.0 | MIT | class name merging (shadcn) |
 | tw-animate-css | 1.4.0 | MIT | animation classes |
 | tailwindcss / @tailwindcss/vite (dev) | 4.3.3 | MIT | |
-| vite (dev) | 8.3.5 | MIT | build |
+| vite (dev) | 8.3.8 | MIT | build |
 | @vitejs/plugin-react (dev) | 6.1.2 | MIT | |
 | typescript (dev) | 6.0.3 | Apache-2.0 | |
 | @types/react, @types/react-dom (dev) | 19.3.0 | MIT | |
