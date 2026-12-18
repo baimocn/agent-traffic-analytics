@@ -199,6 +199,17 @@ Visit data goes only to your AgentCake installation. AgentCake sends no usage te
 - For rule or model changes, include `agentcake eval` results from before and after the change. Your change must not misclassify more humans as agents. [Contributing guide](https://github.com/tartini-ai/agent-traffic-analytics/blob/v0.6.7/CONTRIBUTING.md) · [Instructions for coding agents](https://github.com/tartini-ai/agent-traffic-analytics/blob/v0.6.7/AGENTS.md)
 - Report security issues privately by email. [admin@tartini.ai](mailto:admin@tartini.ai) · [Security policy](https://github.com/tartini-ai/agent-traffic-analytics/blob/v0.6.7/SECURITY.md)
 
+## Featured on
+
+Thanks to these sites for featuring AgentCake:
+
+- [Open Source Alternative](https://opensourcealternative.dev/)
+- [Upstar](https://upstar.dev/t/observability/week/2026-11-16): #6 in Observability, week of Nov 16, 2026
+- [Codrops Discover](https://tympanus.net/codrops/discover/agentcake/)
+
+[![Listed on Open Source Alternative](https://opensourcealternative.dev/badges/listed.svg)](https://opensourcealternative.dev/)
+[![Upstar: #6 in Observability, week of November 16, 2026](https://img.shields.io/badge/upstar-%236%20in%20Observability%20%C2%B7%20week%20of%20Nov%2016%2C%202026-0A8048?style=flat&labelColor=16191E)](https://upstar.dev/t/observability/week/2026-11-16)
+
 ## License
 
 Copyright Tartini AI. [MIT License](https://github.com/tartini-ai/agent-traffic-analytics/blob/v0.6.7/LICENSE) · [Third-party licenses](https://github.com/tartini-ai/agent-traffic-analytics/blob/v0.6.7/THIRD_PARTY.md)

@@ -6,7 +6,9 @@ Each README shows its install prompt below the title and again under Install. Th
 and points at the INSTALL.md of this tag; it names both ways to read that file, curl and the GitHub CLI. The pictures
 are files of the repository (docs/assets/readme/, drawn by scripts in web/scripts/: the dashboard preview by
 readme-preview.mjs, the icon by readme-images.mjs) or shields.io's static badges,
-which link to the repository. Both READMEs name their pictures by full addresses on the repository's main branch: the
+which link to the repository. Two more badges stand in the section that thanks the sites that feature AgentCake: Open
+Source Alternative's own (it asks a listed project for this badge or a link in its README) and a static one for the week
+AgentCake ranked sixth on Upstar. Both READMEs name the repository's pictures by full addresses on main: the
 release's files leave docs/assets/ out, so a path would show nothing in a downloaded copy, and PyPI shows README.md as
 the package's page (pyproject.toml's readme), where a path in the repository leads nowhere. On main, the repository's
 page shows the pictures main has between releases; a release names them at its own tag in the files it ships
@@ -33,6 +35,17 @@ from tools.releasing import settings as release_settings  # noqa: E402
 PICTURE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)|<img\s[^>]*\bsrc=\"([^\"]+)\"")
 BADGE = re.compile(r"\[!\[[^\]]*\]\(([^)\s]+)\)\]\(([^)\s]+)\)")  # [![alt](picture)](link)
 STATIC_BADGE = "https://img.shields.io/badge/"  # protocol: shields.io's badges drawn from the URL alone
+# The sites that feature AgentCake, in the order the READMEs thank them
+LISTING_SITE = "https://opensourcealternative.dev/"  # Open Source Alternative looks for a link to this very address
+UPSTAR_WEEK = "https://upstar.dev/t/observability/week/2026-11-16"  # AgentCake ranked sixth in that topic
+CODROPS_PAGE = "https://tympanus.net/codrops/discover/agentcake/"
+FEATURED_ON = [LISTING_SITE, UPSTAR_WEEK, CODROPS_PAGE]
+SITE_BADGES = [  # the badges under those links, (picture, link) each
+    (f"{LISTING_SITE}badges/listed.svg", LISTING_SITE),  # as that site gives it
+    # in the look of Upstar's own small badge, which shows this week only; a past week's card is for the first five
+    (f"{STATIC_BADGE}upstar-%236%20in%20Observability%20%C2%B7%20week%20of%20Nov%2016%2C%202026-0A8048"
+     "?style=flat&labelColor=16191E", UPSTAR_WEEK),
+]
 RAW_INSTALL_MD = re.compile(r"https://raw\.githubusercontent\.com/\S+/INSTALL\.md")
 CJK = re.compile(r"[一-鿿]")
 TWO_WAYS = ("curl", "GitHub CLI")  # the sentence's two ways to read INSTALL.md
@@ -160,18 +173,21 @@ class ReadmeDocuments(unittest.TestCase):
                 self.assertRegex(" ".join(read(path).split()), expected[chinese])
 
     def test_pictures_are_in_the_repository_or_are_static_badges(self):
+        """But for Open Source Alternative's badge, which that site draws."""
+        outside = {picture for picture, _ in SITE_BADGES}
         for path, *_ in READMES:
             local = [(picture, file) for picture, file in pictures(path, self.repository)
-                     if not picture.startswith(STATIC_BADGE)]
+                     if not picture.startswith(STATIC_BADGE) and picture not in outside]
             self.assertTrue(local, path)
             for picture, file in local:
                 self.assertTrue(file, f"{path} shows {picture}, which is not in the repository")
                 self.assertTrue(os.path.isfile(file), f"{path} shows {picture}, which is missing")
 
     def test_badges_are_static_and_link_to_this_repository(self):
-        """Each links to the repository's own pages (releases, issues) or to a file in it."""
+        """Each links to the repository's own pages (releases, issues) or to a file in it, but for the two badges of the
+        sites that feature AgentCake."""
         for path, *_ in READMES:
-            badges = BADGE.findall(read(path))
+            badges = [badge for badge in BADGE.findall(read(path)) if badge not in SITE_BADGES]
             self.assertTrue(badges, path)
             for picture, link in badges:
                 self.assertTrue(picture.startswith(STATIC_BADGE), picture)
@@ -180,6 +196,21 @@ class ReadmeDocuments(unittest.TestCase):
                     self.assertTrue(os.path.exists(local), link)
                 else:
                     self.assertTrue(link.startswith(f"https://github.com/{self.repository}/"), link)
+
+    def test_each_readme_thanks_the_sites_that_feature_agentcake_before_its_license(self):
+        """In a section of its own after the one on help and contributing: the sites' links, and under them the two
+        badges side by side. Those two badges stand nowhere else: the badges at the top are the repository's own."""
+        headings = {False: ["Help and contributing", "Featured on", "License"],
+                    True: ["帮助和参与贡献", "收录 AgentCake 的网站", "许可证"]}
+        for path, _, chinese in READMES:
+            with self.subTest(path=os.path.relpath(path, ROOT)):
+                markdown = read(path)
+                titles = re.findall(r"^## (.+)$", markdown, re.M)
+                self.assertEqual(titles[titles.index(headings[chinese][0]):][:3], headings[chinese])
+                thanks = section(markdown, headings[chinese][1]).strip()
+                self.assertEqual(LINK.findall(thanks), FEATURED_ON + [picture for picture, _ in SITE_BADGES])
+                self.assertEqual(BADGE.findall(thanks.split("\n\n")[-1]), SITE_BADGES)
+                self.assertEqual([markdown.count(picture) for picture, _ in SITE_BADGES], [1, 1])
 
     def test_readme_md_names_the_repositorys_files_by_full_addresses(self):
         """PyPI shows README.md as the package's page, where a path in the repository leads nowhere: each picture of
