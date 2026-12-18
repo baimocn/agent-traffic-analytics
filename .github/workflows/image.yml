@@ -16,8 +16,7 @@
 # `agentcake status`). Then both are built again from nothing, without the build cache, which must hold the tested
 # images' layers before anything is pushed, and once more from the cache, pushed by digest without a tag: the pushed
 # image must be the one built from nothing, digest for digest, and hold the tested images' layers. The second job has
-# GitHub sign the build's provenance
-# (actions/attest), pushes the signature next to the image, and only then tags the image: the version, and latest when
+# GitHub sign the build's provenance (actions/attest), and only then tags the image: the version, and latest when
 # this is the newest release that is not a pre-release, so a fix for an older version never moves latest back. So a tag
 # only ever names an image whose provenance is signed. A version's image is published once: a run for a version that
 # already has one stops before it builds, and runs go one at a time, so two can't move latest out of order. The images
@@ -25,8 +24,13 @@
 # commit and its wheel), so that each platform's image can be built again from the release folder alone (SERVER.md);
 # the index carries them as annotations too, with the repository's description from GitHub's settings, which GitHub's
 # package page reads from it. BuildKit's own
-# provenance, which nobody signs, is off, so the index lists the two platforms alone. `gh attestation verify` checks
-# the signed provenance (SERVER.md, "AgentCake's image").
+# provenance, which nobody signs, is off, so the index lists the two platforms alone.
+#
+# GitHub keeps the signed provenance with the repository, where `gh attestation verify` reads it (SERVER.md,
+# "AgentCake's image"), and ghcr.io gets no copy. GitHub's package page offers the tagged version that was created
+# last, and ghcr.io has no list of an image's signatures (OCI's referrers API), so a copy there takes a tag,
+# sha256-<the image's digest>, on a version newer than the image: that is what the page offered for 0.6.6 and 0.6.7.
+# So the image is the last thing a run pushes, after its source; tagging what is there already creates no version.
 #
 # The image's Debian packages include programs under the GPL and the LGPL, whose terms ask that their source go with
 # them: the run also publishes ghcr.io/tartini-ai/agentcake:<version>-source, the source of each part whose licence
@@ -339,7 +343,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      packages: write # to push the signed provenance next to the image, and to tag the image
+      packages: write # to tag the image and its source image
       id-token: write # the provenance: Sigstore signs it for this job's identity token
       attestations: write # the provenance: GitHub keeps it with the repository
     defaults:
@@ -350,13 +354,12 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-      - name: Sign the build's provenance and push the signature next to the image
+      - name: Sign the build's provenance; GitHub keeps the signature, and ghcr.io gets no copy
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ needs.image.outputs.digest }}
-          push-to-registry: true
-          create-storage-record: false
+          push-to-registry: false
       - name: Tag the source image before the image; the image is never published without its source
         env:
           VERSION: ${{ needs.image.outputs.version }}

@@ -32,11 +32,15 @@ PYPROJECT = os.path.join(ROOT, "pyproject.toml")
 PLATFORMS = ("linux/amd64", "linux/arm64")
 REGISTRY = "ghcr.io"
 # What each job may do with GITHUB_TOKEN, and nothing more: read the release and push the package by digest; sign the
-# provenance, push it next to the image and tag the image.
+# provenance and tag the images.
 JOB_PERMISSIONS = {"image": {"contents": "read", "packages": "write"},
                    "publish": {"packages": "write", "id-token": "write", "attestations": "write"}}
 BUILD = "docker/build-push-action"
 ATTEST = "actions/attest"
+# How a step can push something new to a registry: buildx, docker itself, actions/attest's copy of the signature, or a
+# tool that signs or copies images.
+PUSHES = re.compile(r"\bpush=true\b|\btype=registry\b|--push\b|\bpush(?:-to-registry)?: true\b"
+                    r"|\bdocker (?:(?:image|manifest|compose) )?push\b|\b(?:cosign|crane|oras|skopeo) ")
 # The images that run code in the build, besides the base image the Dockerfile names: they are pinned by digest.
 PINNED_IMAGES = ("tonistiigi/binfmt", "moby/buildkit")
 # The images' labels: the repository's address and the release's version, commit and licence (its tag, its commit, its
@@ -271,13 +275,13 @@ class Workflow(unittest.TestCase):
         with open(os.path.join(ROOT, "Dockerfile"), encoding="utf-8") as f:
             self.assertNotIn("org.opencontainers.image.version", f.read())
 
-    def test_github_signs_the_provenance_of_the_pushed_digest(self):
-        attest = inputs(step_with(self.text, ATTEST))
-        self.assertEqual(attest["subject-name"], "${{ env.IMAGE }}")
-        self.assertEqual(attest["subject-digest"], "${{ needs.image.outputs.digest }}")
+    def test_github_signs_the_provenance_of_the_pushed_digest_and_ghcr_io_gets_no_copy_of_the_signature(self):
+        """GitHub keeps it with the repository, where `gh attestation verify` reads it (SERVER.md);
+        test_the_image_is_the_last_version_a_run_creates says why it isn't pushed."""
+        self.assertEqual(inputs(step_with(self.text, ATTEST)),
+                         {"subject-name": "${{ env.IMAGE }}", "subject-digest": "${{ needs.image.outputs.digest }}",
+                          "push-to-registry": "false"})
         self.assertIn("      digest: ${{ steps.push.outputs.digest }}\n", self.jobs["image"])
-        self.assertEqual(attest["push-to-registry"], "true")
-        self.assertEqual(attest["create-storage-record"], "false")
         self.assertEqual(inputs(step_with(self.text, BUILD))["provenance"], "false", "BuildKit's unsigned one is off")
         self.assertLess(self.position(f"uses: {BUILD}@"), self.position(f"uses: {ATTEST}@"))
 
@@ -293,6 +297,27 @@ class Workflow(unittest.TestCase):
         self.assertIn('| jq -r .digest)" = "$DIGEST"', tag)
         self.assertLess(self.position(f"uses: {ATTEST}@"), self.position("imagetools create"))
         self.assertIn("      tags: ${{ steps.tags.outputs.tags }}\n", self.jobs["image"])
+
+    def test_the_image_is_the_last_version_a_run_creates(self):
+        """GitHub's package page shows the tagged version that was created last, with its `docker pull` command. A push
+        creates a version when ghcr.io doesn't have those bytes yet, so nothing is pushed after the image; each tag
+        then names one digest that is there already. The signature, which 0.6.6's and 0.6.7's runs pushed next to the
+        image, was a newer version with a tag of its own (sha256-<digest>), so the page offered that one."""
+        pushing = [name for job in self.jobs.values() for name, step in steps(job).items()
+                   if PUSHES.search(without_comments(step))]
+        self.assertEqual(pushing[-1], step_with(self.text, BUILD).split("\n", 1)[0])
+        self.assertEqual(re.findall(r"imagetools create (.+)", self.code),
+                         ['--tag "$tag" "$IMAGE@$DIGEST"', '"${args[@]}" "$IMAGE@$DIGEST"'])
+
+    def test_server_md_checks_the_signature_where_github_keeps_it(self):
+        """The command asks for this repository's signature, made by this workflow at the release's tag. It reads it
+        from GitHub, not from ghcr.io (--bundle-from-oci), which has none."""
+        with open(os.path.join(ROOT, "SERVER.md"), encoding="utf-8") as f:
+            commands = re.findall(r"(?m)^ *(gh attestation verify (?:.*\\\n)*.*)$", f.read())
+        signer = f"https://github.com/{repository()}/{os.path.relpath(WORKFLOW, ROOT).replace(os.sep, '/')}"
+        self.assertEqual([re.sub(r"\s*\\\n\s*", " ", command) for command in commands],
+                         [f"gh attestation verify oci://{self.image}@sha256:<digest> --repo {repository()} "
+                          f"--cert-identity {signer}@refs/tags/v<version>"])
 
 
 class ComposePullsThisVersion(unittest.TestCase):

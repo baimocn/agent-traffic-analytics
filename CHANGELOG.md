@@ -3,6 +3,18 @@
 Every release of AgentCake, newest first. Each release's files and their `SHA256SUMS` are on
 [GitHub Releases](https://github.com/tartini-ai/agent-traffic-analytics/releases).
 
+## 0.6.8 (unreleased)
+
+### AgentCake's image
+
+- [GitHub's page of the image](https://github.com/tartini-ai/agent-traffic-analytics/pkgs/container/agentcake) now
+  shows the command that downloads the image, `docker pull ghcr.io/tartini-ai/agentcake:<version>`. For 0.6.6 and
+  0.6.7, it showed a command for the image's signature instead, under a tag that starts with `sha256-`.
+- GitHub keeps the signature of each image's build provenance, and no longer puts a copy on `ghcr.io`. The check in
+  [`SERVER.md`](SERVER.md#agentcakes-image) stays the same: `gh attestation verify` reads the signature from GitHub.
+  For images from 0.6.8 on, anything that looks for it on `ghcr.io`, such as `gh attestation verify --bundle-from-oci`,
+  finds none.
+
 ## 0.6.7
 
 The dashboard loads faster, most of all for the last 30 days and All time. When a session had several tabs open at the
