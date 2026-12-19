@@ -84,8 +84,8 @@ class TokenRevisits(unittest.TestCase):
     def test_an_spa_route_change_stays_in_its_page_view(self):
         for (browser, site), run in self.runs.items():
             with self.subTest(browser=browser, site=site):
-                self.assertEqual(run["spa"], {"route": "/spa-route", "batch_seen": True, "same_page_view": True,
-                                              "token_sent_again": False})
+                self.assertEqual(run["spa"], {"route": "/spa-route", "started_up": True, "batch_seen": True,
+                                              "same_page_view": True, "token_sent_again": False})
 
     def test_a_token_goes_again_until_collect_takes_it(self):
         for browser in BROWSERS:

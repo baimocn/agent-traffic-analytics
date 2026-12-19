@@ -1,4 +1,4 @@
-/*! AgentCake page script (cake.js), upload format v1, build bf170b518ed7. Made by tools/build_js.py from agentcake/static/src/ and agentcake/data/cakejs.json; do not edit. Bundles rrweb record, BotD, botscent page half, whose licences follow. */
+/*! AgentCake page script (cake.js), upload format v1, build 515e298eb8b7. Made by tools/build_js.py from agentcake/static/src/ and agentcake/data/cakejs.json; do not edit. Bundles rrweb record, BotD, botscent page half, whose licences follow. */
 /*! rrweb record 2.0.0-alpha.18 (rrweb-io/rrweb, record UMD build as shipped with cake 0.3.x (local source checked at commit 3339038d)):
 MIT License
 
@@ -73,9 +73,9 @@ SOFTWARE.
   if (window.cake && window.cake.version) return // cake.js is already running on this page
   var STARTED = performance.now() // cake.js reports how long its own first task took
   var TAG = document.currentScript
-  var CFG = {"format_version":1,"collect_path":"collect","attr":{"site":"data-site","consent":"data-consent"},"consent":{"required":"required","commands":{"start":"start","stop":"stop"}},"defaults":{"hook_dom":false,"hide_selectors":""},"storage":{"session":"cake_sid","clock":"cake_clock","page_number":"cake_pn","pending":"cake_pending","frames_done":"cake_frames","visitor":"cake_vid","browser_session":"cake_bsid","browser_clock":"cake_bclock","window":"cake_wid","window_open":"cake_wopen"},"session":{"$comment":"How sessions are cut (session.js; the collector applies the same rules to a tab's uploads from scripts that do not, session_split.py): PostHog's time rules (posthog-js packages/browser/src/sessionid.ts: DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS 30 minutes, SESSION_LENGTH_LIMIT_MILLISECONDS 24 hours), for the browser's session, which every tab of the site shares through localStorage, and for each tab's own part of it. Activity is what PostHog counts: its recorder's ACTIVE_SOURCES (lazy-loaded-session-recorder.ts: MouseMove, MouseInteraction, Scroll, ViewportResize, Input, TouchMove, MediaInteraction, Drag), as the raw input records that stand for them (activity_raw; a geometry record whose why is in activity_geo), and a page view, a page load or a new path (activity_signals). The clocks are written at most every persist_every_ms, and when the page is left; a tab reads the browser's clock again at most every persist_every_ms of its own activity, and always before ending the browser's session for idleness. record: the signal record that begins a new session on a page, with why it began: idle and max by the rules, reset for window.cake.reset(), tab when another tab began the browser's next session.","idle_ms":1800000,"max_ms":86400000,"persist_every_ms":1000,"activity_raw":["pointermove","mousemove","pointerdown","pointerup","mousedown","mouseup","click","dblclick","contextmenu","focus","blur","touchstart","touchend","scroll","input","change"],"activity_geo":["resize"],"activity_signals":["page","path"],"record":"session","why":{"idle":"idle","max":"max","reset":"reset","tab":"tab"},"flush_why":"session"},"navigation":{"$comment":"A single-page app's page view (navigation.js): the record cake.js sends when location.pathname changes within a page load, as posthog-js counts a $pageview (capture_pageview 'history_change': the path, not the query string or the fragment).","record":"path"},"visitor":{"$comment":"The visitor id (visitor.js): kept in localStorage for max_age_ms after its last use, as PostHog's anonymous id is kept for cookie_expiration 365 days (posthog-js posthog-core.ts).","max_age_ms":31536000000},"identify":{"$comment":"window.cake.identify(id) and window.cake.reset() (identify.js), as posthog-js's identify() and reset() (posthog-core.ts). The browser sends only algorithm(site key + separator + id) in hexadecimal (the header's idh), never the id. An id is a non-empty string or a number, and not one of refused (posthog-js's _validateIdentifyId and isDistinctIdStringLike: placeholders, compared ignoring case). commands: the names a queued call (window.cake.push) uses. fault: where cake.js notes why an identify() did nothing (an 'err' record), with not_an_id or no_crypto as the message, never the value.","algorithm":"SHA-256","separator":":","refused":["undefined","null","distinct_id","distinctid"],"commands":{"identify":"identify","reset":"reset"},"fault":"identify","not_an_id":"identify() needs a non-empty string or a number as the id","no_crypto":"identify() needs the browser's SubtleCrypto (a page on https or localhost)"},"source":{"$comment":"Where a page view came from (source.js), as posthog-js event-utils.ts reads it: the campaign parameters PostHog's channel rules read (CAMPAIGN_PARAMS: the five UTM parameters and gad_source), each value cut to max_chars, and the ad-click parameters whose presence only is sent (PERSONAL_DATA_CAMPAIGN_PARAMS).","campaign":["utm_source","utm_medium","utm_campaign","utm_content","utm_term","gad_source"],"click_ids":["gclid","gclsrc","dclid","gbraid","wbraid","fbclid","msclkid","twclid","li_fat_id","igshid","ttclid","rdt_cid","epik","qclid","sccid","oppref","bfcid","irclid","_kx"],"max_chars":200},"id_bytes":16,"time_precision":10,"idle_timeout_ms":1000,"idle_gap_ms":50,"content_type":"text/plain","gzip_query":"?z=gzip","token":{"entry":"cake"},"batch":{"max_bytes":51200,"interval_min_ms":2000,"interval_max_ms":10000,"interval_growth":2,"keepalive_max_bytes":60000,"compress_min_bytes":2048,"pending_max_bytes":1048576,"max_record_bytes":4194304,"retry_statuses":[408,429,500,502,503,504]},"limits":{"records_per_page":{"e":100000,"r":200000,"x":5000},"error_chars":200},"rrweb":{"sampling":{"mousemove":50,"scroll":150,"input":"last"}},"raw":{"events":["pointermove","pointerdown","pointerup","pointerover","mousemove","mousedown","mouseup","mouseover","click","dblclick","contextmenu","wheel","keydown","keyup","input","change","focus","blur","touchstart","touchend"],"target_events":["pointerdown","pointerup","click","mouseover","focus","blur","input","keydown","keyup","mousedown","mouseup","change","dblclick","contextmenu","wheel"],"target_selector":"a,button,input,select,textarea,label,summary,[role=button],[role=link]","geo_poll_ms":500,"dom_scan_delay_ms":5000,"dom_attr_names_max":8},"env":{"frame_history_writes":300,"frame_burst_writes":50,"frame_burst_gap_ms":20,"probe_attr":"data-cake-probe","cdp_rounds":3,"cdp_message":"cake probe","cdp_round_ms":100,"cdp_name_lookups_per_round":1.5,"stack_chars":400,"distinctive_globals":{"awesomium":["awesomium"],"cef":["RunPerfTest"],"cefsharp":["CefSharp"],"coachjs":["emit"],"fminer":["fmget_targets"],"geb":["geb"],"nightmare":["__nightmare","nightmare"],"phantomas":["__phantomas"],"phantomjs":["callPhantom","_phantom"],"rhino":["spawn"],"selenium":["_Selenium_IDE_Recorder","_selenium","calledSelenium"],"wdio":["wdioElectron"],"webdriver":["webdriver","__webdriverFunc","__lastWatirAlert","__lastWatirConfirm","__lastWatirPrompt","_WEBDRIVER_ELEM_CACHE","ChromeDriverw","__driver_evaluate","__webdriver_evaluate","__selenium_evaluate","__fxdriver_evaluate","__driver_unwrapped","__webdriver_unwrapped","__selenium_unwrapped","__fxdriver_unwrapped","__webdriver_script_func","__webdriver_script_fn"],"domAutomation":["domAutomation","domAutomationController"]},"global_patterns":{"selenium_cdc_window":["^cdc_|^\\$cdc_|^([a-z]){3}_.*_(Array|Promise|Symbol)$",""],"selenium_cdc_document":["^\\$cdc_|^\\$wdc_|selenium|webdriver|driver",""],"playwright":["^__pw|playwright","i"],"puppeteer":["^puppeteer_|^__puppeteer","i"]},"hook":{"methods":["getElementById","querySelector","querySelectorAll","getElementsByClassName"],"markers":{"pptr":"pptr:","utilityScript":"UtilityScript.","puppeteerEval":"__puppeteer_evaluation_script__"},"checks_max":2000,"hits_max":20,"arg_chars":60,"stack_frames":5}},"probes":{"timeout_ms":3000,"source_chars":60,"high_entropy_hints":["fullVersionList","platformVersion","architecture","model","bitness"],"native_getters":{"Navigator":["webdriver","userAgent","platform","languages","plugins","hardwareConcurrency"]},"native_methods":{"Permissions":["query"],"WebGLRenderingContext":["getParameter"],"Function":["toString"]},"fonts":["Ubuntu","Droid Sans","Cambria","DejaVu Sans","Liberation Sans"],"font_bases":["monospace","serif","sans-serif"],"font_sample":"mmmmmmmmmmlli0123456789","font_px":32,"system_font_names":{"keywords":["-apple-system","BlinkMacSystemFont"],"apple_claim":"Macintosh|iPhone|iPad|iPod|MacIntel|Mac OS X","other_claim":"Windows NT|Win32|Win64|X11|Linux|Android|CrOS"}},"botscent":{"sample_ms":3000},"privacy":{"mask_all_inputs":true,"private_selector":"[data-cake-private], input[type=password], [autocomplete^=\"cc-\"]","mask_text_selector":"[contenteditable]:not([contenteditable=\"false\"])","private_dropped_events":["keydown","keyup","input","change"],"private_dropped_fields":["s","r"],"key_classes":{"single_character":[{"class":"digit","pattern":"\\d","flags":""},{"class":"space","pattern":"\\s","flags":""},{"class":"letter","pattern":"[a-z]","flags":"i"}],"single_character_other":"symbol","named":{"Backspace":"delete","Delete":"delete","Enter":"enter","Tab":"tab","Shift":"modifier","Control":"modifier","Alt":"modifier","Meta":"modifier","CapsLock":"modifier","Unidentified":"unidentified","":"unidentified"},"prefixes":{"Arrow":"arrow"},"other":"other"}},"markers":{"version":"2026-11-13","every_ms":250,"host":{"tag":"DIV","parents":["body","html"],"display":"contents"},"attributes":["id","rel","href","data-codex-favicon-badge","data-browser-use-highlight","data-browser-use-interaction-highlight","data-browser-use-coordinate-highlight","data-stagehand-mask","data-skyvern-otp-box","unique_id"],"markers":[{"id":"claude-chrome.working","spots":[{"x":0.5,"top":12},{"x":0.5,"bottom":12}]},{"id":"claude-chrome.waiting","spots":[{"x":0.5,"top":56}]},{"id":"claude-chrome.bottom","spots":[{"x":0.5,"bottom":52}]},{"id":"claude-chrome.page-dom","ids":["claude-agent-stop-container","claude-agent-stop-button","claude-agent-glow-border","claude-phantom-cursor","claude-static-indicator-container"]},{"id":"claude-chrome.styles","ids":["claude-agent-animation-styles"]},{"id":"comet.overlay","selector":"[id^=\"pplx-agent\"]"},{"id":"chatgpt-chrome.badge","selector":"head [data-codex-favicon-badge], head link[rel~=\"icon\"][href*=\"data-codex-favicon-badge\"]"},{"id":"fellou.highlight","ids":["eko-highlight-container"]},{"id":"browser-use.highlight","ids":["browser-use-debug-highlights","browser-use-demo-panel"],"selector":"[data-browser-use-highlight], [data-browser-use-interaction-highlight], [data-browser-use-coordinate-highlight]"},{"id":"stagehand.overlay","ids":["__v3_cursor_overlay__"],"selector":"[data-stagehand-mask]"},{"id":"skyvern.overlay","ids":["boundingBoxContainer"],"selector":"[data-skyvern-otp-box]"},{"id":"skyvern.ids","selector":"[unique_id]"}]}}
+  var CFG = {"format_version":1,"collect_path":"collect","attr":{"site":"data-site","consent":"data-consent"},"consent":{"required":"required","commands":{"start":"start","stop":"stop"}},"defaults":{"hook_dom":false,"hide_selectors":""},"storage":{"session":"cake_sid","clock":"cake_clock","page_number":"cake_pn","pending":"cake_pending","frames_done":"cake_frames","visitor":"cake_vid","browser_session":"cake_bsid","browser_clock":"cake_bclock","window":"cake_wid","window_open":"cake_wopen"},"session":{"$comment":"How sessions are cut (session.js; the collector applies the same rules to a tab's uploads from scripts that do not, session_split.py): PostHog's time rules (posthog-js packages/browser/src/sessionid.ts: DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS 30 minutes, SESSION_LENGTH_LIMIT_MILLISECONDS 24 hours), for the browser's session, which every tab of the site shares through localStorage, and for each tab's own part of it. Activity is what PostHog counts: its recorder's ACTIVE_SOURCES (lazy-loaded-session-recorder.ts: MouseMove, MouseInteraction, Scroll, ViewportResize, Input, TouchMove, MediaInteraction, Drag), as the raw input records that stand for them (activity_raw; a geometry record whose why is in activity_geo), and a page view, a page load or a new path (activity_signals). The clocks are written at most every persist_every_ms, and when the page is left; a tab reads the browser's clock again at most every persist_every_ms of its own activity, and always before ending the browser's session for idleness. record: the signal record that begins a new session on a page, with why it began: idle and max by the rules, reset for window.cake.reset(), tab when another tab began the browser's next session.","idle_ms":1800000,"max_ms":86400000,"persist_every_ms":1000,"activity_raw":["pointermove","mousemove","pointerdown","pointerup","mousedown","mouseup","click","dblclick","contextmenu","focus","blur","touchstart","touchend","scroll","input","change"],"activity_geo":["resize"],"activity_signals":["page","path"],"record":"session","why":{"idle":"idle","max":"max","reset":"reset","tab":"tab"},"flush_why":"session"},"navigation":{"$comment":"A single-page app's page view (navigation.js): the record cake.js sends when location.pathname changes within a page load, as posthog-js counts a $pageview (capture_pageview 'history_change': the path, not the query string or the fragment).","record":"path"},"visitor":{"$comment":"The visitor id (visitor.js): kept in localStorage for max_age_ms after its last use, as PostHog's anonymous id is kept for cookie_expiration 365 days (posthog-js posthog-core.ts).","max_age_ms":31536000000},"identify":{"$comment":"window.cake.identify(id) and window.cake.reset() (identify.js), as posthog-js's identify() and reset() (posthog-core.ts). The browser sends only algorithm(site key + separator + id) in hexadecimal (the header's idh), never the id. An id is a non-empty string or a number, and not one of refused (posthog-js's _validateIdentifyId and isDistinctIdStringLike: placeholders, compared ignoring case). commands: the names a queued call (window.cake.push) uses. fault: where cake.js notes why an identify() did nothing (an 'err' record), with not_an_id or no_crypto as the message, never the value.","algorithm":"SHA-256","separator":":","refused":["undefined","null","distinct_id","distinctid"],"commands":{"identify":"identify","reset":"reset"},"fault":"identify","not_an_id":"identify() needs a non-empty string or a number as the id","no_crypto":"identify() needs the browser's SubtleCrypto (a page on https or localhost)"},"source":{"$comment":"Where a page view came from (source.js), as posthog-js event-utils.ts reads it: the campaign parameters PostHog's channel rules read (CAMPAIGN_PARAMS: the five UTM parameters and gad_source), each value cut to max_chars, and the ad-click parameters whose presence only is sent (PERSONAL_DATA_CAMPAIGN_PARAMS).","campaign":["utm_source","utm_medium","utm_campaign","utm_content","utm_term","gad_source"],"click_ids":["gclid","gclsrc","dclid","gbraid","wbraid","fbclid","msclkid","twclid","li_fat_id","igshid","ttclid","rdt_cid","epik","qclid","sccid","oppref","bfcid","irclid","_kx"],"max_chars":200},"id_bytes":16,"time_precision":10,"idle_timeout_ms":1000,"idle_gap_ms":50,"content_type":"text/plain","gzip_query":"?z=gzip","token":{"entry":"cake"},"batch":{"max_bytes":51200,"interval_min_ms":2000,"interval_max_ms":10000,"interval_growth":2,"keepalive_max_bytes":60000,"keepalive_open_bytes":32768,"keepalive_borrow_ms":3000,"keepalive_borrow_vendors":["Google Inc.",""],"compress_min_bytes":2048,"pending_max_bytes":1048576,"max_record_bytes":4194304,"retry_statuses":[408,429,500,502,503,504]},"limits":{"records_per_page":{"e":100000,"r":200000,"x":5000},"error_chars":200},"rrweb":{"sampling":{"mousemove":50,"scroll":150,"input":"last"}},"raw":{"events":["pointermove","pointerdown","pointerup","pointerover","mousemove","mousedown","mouseup","mouseover","click","dblclick","contextmenu","wheel","keydown","keyup","input","change","focus","blur","touchstart","touchend"],"target_events":["pointerdown","pointerup","click","mouseover","focus","blur","input","keydown","keyup","mousedown","mouseup","change","dblclick","contextmenu","wheel"],"target_selector":"a,button,input,select,textarea,label,summary,[role=button],[role=link]","geo_poll_ms":500,"dom_scan_delay_ms":5000,"dom_attr_names_max":8},"env":{"frame_history_writes":300,"frame_burst_writes":50,"frame_burst_gap_ms":20,"probe_attr":"data-cake-probe","cdp_rounds":3,"cdp_message":"cake probe","cdp_round_ms":100,"cdp_name_lookups_per_round":1.5,"stack_chars":400,"distinctive_globals":{"awesomium":["awesomium"],"cef":["RunPerfTest"],"cefsharp":["CefSharp"],"coachjs":["emit"],"fminer":["fmget_targets"],"geb":["geb"],"nightmare":["__nightmare","nightmare"],"phantomas":["__phantomas"],"phantomjs":["callPhantom","_phantom"],"rhino":["spawn"],"selenium":["_Selenium_IDE_Recorder","_selenium","calledSelenium"],"wdio":["wdioElectron"],"webdriver":["webdriver","__webdriverFunc","__lastWatirAlert","__lastWatirConfirm","__lastWatirPrompt","_WEBDRIVER_ELEM_CACHE","ChromeDriverw","__driver_evaluate","__webdriver_evaluate","__selenium_evaluate","__fxdriver_evaluate","__driver_unwrapped","__webdriver_unwrapped","__selenium_unwrapped","__fxdriver_unwrapped","__webdriver_script_func","__webdriver_script_fn"],"domAutomation":["domAutomation","domAutomationController"]},"global_patterns":{"selenium_cdc_window":["^cdc_|^\\$cdc_|^([a-z]){3}_.*_(Array|Promise|Symbol)$",""],"selenium_cdc_document":["^\\$cdc_|^\\$wdc_|selenium|webdriver|driver",""],"playwright":["^__pw|playwright","i"],"puppeteer":["^puppeteer_|^__puppeteer","i"]},"hook":{"methods":["getElementById","querySelector","querySelectorAll","getElementsByClassName"],"markers":{"pptr":"pptr:","utilityScript":"UtilityScript.","puppeteerEval":"__puppeteer_evaluation_script__"},"checks_max":2000,"hits_max":20,"arg_chars":60,"stack_frames":5}},"probes":{"timeout_ms":3000,"source_chars":60,"high_entropy_hints":["fullVersionList","platformVersion","architecture","model","bitness"],"native_getters":{"Navigator":["webdriver","userAgent","platform","languages","plugins","hardwareConcurrency"]},"native_methods":{"Permissions":["query"],"WebGLRenderingContext":["getParameter"],"Function":["toString"]},"fonts":["Ubuntu","Droid Sans","Cambria","DejaVu Sans","Liberation Sans"],"font_bases":["monospace","serif","sans-serif"],"font_sample":"mmmmmmmmmmlli0123456789","font_px":32,"system_font_names":{"keywords":["-apple-system","BlinkMacSystemFont"],"apple_claim":"Macintosh|iPhone|iPad|iPod|MacIntel|Mac OS X","other_claim":"Windows NT|Win32|Win64|X11|Linux|Android|CrOS"}},"botscent":{"sample_ms":3000},"privacy":{"mask_all_inputs":true,"private_selector":"[data-cake-private], input[type=password], [autocomplete^=\"cc-\"]","mask_text_selector":"[contenteditable]:not([contenteditable=\"false\"])","private_dropped_events":["keydown","keyup","input","change"],"private_dropped_fields":["s","r"],"key_classes":{"single_character":[{"class":"digit","pattern":"\\d","flags":""},{"class":"space","pattern":"\\s","flags":""},{"class":"letter","pattern":"[a-z]","flags":"i"}],"single_character_other":"symbol","named":{"Backspace":"delete","Delete":"delete","Enter":"enter","Tab":"tab","Shift":"modifier","Control":"modifier","Alt":"modifier","Meta":"modifier","CapsLock":"modifier","Unidentified":"unidentified","":"unidentified"},"prefixes":{"Arrow":"arrow"},"other":"other"}},"markers":{"version":"2026-11-13","every_ms":250,"host":{"tag":"DIV","parents":["body","html"],"display":"contents"},"attributes":["id","rel","href","data-codex-favicon-badge","data-browser-use-highlight","data-browser-use-interaction-highlight","data-browser-use-coordinate-highlight","data-stagehand-mask","data-skyvern-otp-box","unique_id"],"markers":[{"id":"claude-chrome.working","spots":[{"x":0.5,"top":12},{"x":0.5,"bottom":12}]},{"id":"claude-chrome.waiting","spots":[{"x":0.5,"top":56}]},{"id":"claude-chrome.bottom","spots":[{"x":0.5,"bottom":52}]},{"id":"claude-chrome.page-dom","ids":["claude-agent-stop-container","claude-agent-stop-button","claude-agent-glow-border","claude-phantom-cursor","claude-static-indicator-container"]},{"id":"claude-chrome.styles","ids":["claude-agent-animation-styles"]},{"id":"comet.overlay","selector":"[id^=\"pplx-agent\"]"},{"id":"chatgpt-chrome.badge","selector":"head [data-codex-favicon-badge], head link[rel~=\"icon\"][href*=\"data-codex-favicon-badge\"]"},{"id":"fellou.highlight","ids":["eko-highlight-container"]},{"id":"browser-use.highlight","ids":["browser-use-debug-highlights","browser-use-demo-panel"],"selector":"[data-browser-use-highlight], [data-browser-use-interaction-highlight], [data-browser-use-coordinate-highlight]"},{"id":"stagehand.overlay","ids":["__v3_cursor_overlay__"],"selector":"[data-stagehand-mask]"},{"id":"skyvern.overlay","ids":["boundingBoxContainer"],"selector":"[data-skyvern-otp-box]"},{"id":"skyvern.ids","selector":"[unique_id]"}]}}
   var RUNTIME = /*cake:runtime*/{}/*cake:runtime*/
-  var BUILD = "bf170b518ed7"
+  var BUILD = "515e298eb8b7"
   var C = {}
   var SCOPE = {}
   // ---- static/rrweb-record.min.js
@@ -1834,6 +1834,55 @@ C.schedule = {
   }
 }
   }).call(SCOPE)
+  // ---- static/src/parked.js
+  ;(function () {
+// AgentCake page script, part: the batches kept in sessionStorage until cake has taken them (transport.js).
+//
+// A copy is kept of a batch whose upload the browser may end with the page, and of one that cake didn't take. The page
+// sends it again in its turn, and so does the tab's next page. Together they hold at most CFG.batch.pending_max_bytes.
+
+C.parked = {
+  /** The batches kept now, oldest first: { id, body }. */
+  items: function () {
+    try {
+      var items = JSON.parse(C.store.get(CFG.storage.pending) || '[]')
+      return Array.isArray(items) ? items : []
+    } catch (e) {
+      return []
+    }
+  },
+  /** Keeps a copy of the batch. Whether one is kept now. */
+  add: function (batch) {
+    if (batch.parked) return true
+    var items = C.parked.items()
+    var chars = batch.body.length
+    items.forEach(function (item) {
+      chars += item.body.length
+    })
+    var stored = chars <= CFG.batch.pending_max_bytes
+    if (stored) {
+      items.push({ id: batch.id, body: batch.body })
+      stored = C.store.set(CFG.storage.pending, JSON.stringify(items))
+    }
+    batch.parked = stored
+    return stored
+  },
+  /** Takes the batch's copy out: cake took the batch, or refused it for good. */
+  remove: function (batch) {
+    if (!batch.parked) return
+    var items = C.parked.items().filter(function (item) {
+      return item.id !== batch.id
+    })
+    if (items.length) C.store.set(CFG.storage.pending, JSON.stringify(items))
+    else C.store.remove(CFG.storage.pending)
+    batch.parked = false
+  },
+  /** Takes every copy out (the visitor said no). */
+  clear: function () {
+    C.store.remove(CFG.storage.pending)
+  }
+}
+  }).call(SCOPE)
   // ---- static/src/transport.js
   ;(function () {
 // AgentCake page script, part: batches, sequence numbers and sending (format: docs/collect-format.md).
@@ -1851,10 +1900,25 @@ C.schedule = {
 // origin), as text/plain so the browser sends no CORS preflight. The Fetch spec lets a page have 64 KiB of
 // keepalive bodies in flight; a batch that fits that budget goes with keepalive and survives the page being left.
 // Bigger batches are gzipped first where the browser can (CompressionStream, sent with CFG.gzip_query). At exit
-// nothing asynchronous can be waited for, so exit batches go as plain JSON with keepalive while the budget lasts.
+// nothing asynchronous can be waited for, so exit batches go as plain JSON with keepalive while the budget lasts; what
+// is too big for that goes gzipped all the same when the page is only hidden, and is kept for later when it is left.
+// The website's own uploads (a beacon, an error report) have the same 64 KiB, and the browser refuses them when
+// cake.js's are in the way, for as long as cake takes uploads and doesn't answer: so until the page is left, cake.js's
+// keep to half of it together. Where the browser gives a cancelled upload's bytes back, uploads may borrow the rest for
+// CFG.batch.keepalive_borrow_ms, as a page's first snapshot often must: a script can close the whole browser as soon as
+// the page has loaded, and what begins to go only then comes too late. When one isn't answered by that time (cake hangs,
+// or the connection is slow), all that borrowed are cancelled and go again without keepalive, and nothing on this page
+// borrows any more. (Safari doesn't give the bytes back, so nothing borrows there.)
 // Whatever cannot go with keepalive is first parked in sessionStorage and taken out once cake has answered; the next
-// page of the visit sends whatever is still parked. So a batch can arrive twice: batches are numbered per page view
-// (pv, seq) and cake keeps one copy.
+// page of the visit sends whatever is still parked. When the page is left before such an upload is answered, it goes
+// once more, with keepalive, while the budget lasts. So a batch can arrive twice: batches are numbered per page view
+// (pv, seq) and cake keeps one copy. (A browser that ends a hidden page without pagehide, as a phone's may, ends such
+// an upload with it: the copy goes if the tab comes back.)
+//
+// What cake doesn't take (no answer, or one of CFG.batch.retry_statuses: it is stopped, or busy) is parked too. Until
+// cake takes an upload of this page again, an interval with no new records sends one parked batch, the next one each
+// time, and an interval with new records none; then all of them go. All of them at each interval was 25 times a page's
+// usual uploads within a minute, on the visitor's connection.
 
 var STREAMS = ['e', 'r', 'x']
 var EXIT = 'exit'
@@ -1873,6 +1937,11 @@ var timer = null
 var sizeFlushQueued = false
 var keepaliveInFlight = 0
 var tokenInFlight = false
+var taking = false // whether cake took the last upload of this page that came back, or refused it for good
+var eager = false // whether the parked batches of earlier pages go as soon as cake takes one of this page
+var asked = 0 // how many parked batches went one at a time: which is next
+var loan = null // while uploads may take more than the half: what cancels them, together
+var unanswered = {} // what went without keepalive and has had no answer, by the batch's id
 var sending = {}
 var compressing = {}
 
@@ -1922,8 +1991,9 @@ C.flushSoon = function (why) {
   }, 0)
 }
 
-/** Sends what is buffered. Returns whether anything was sent. */
-C.flush = function (why) {
+/** Sends what is buffered; left: the page is being left, not only hidden ("exit" is both). Returns whether there was
+ * anything. */
+C.flush = function (why, left) {
   sizeFlushQueued = false
   if (C.off || !header) return false
   if (why !== CFG.session.flush_why) {
@@ -1931,11 +2001,12 @@ C.flush = function (why) {
     batchUrl = currentUrl()
   }
   var exit = why === EXIT
-  if (exit) sendCompressingPlain()
+  if (left) sendUnanswered()
+  if (exit) sendCompressingPlain(left)
   var groups = takeGroups()
   if (!groups.length && C.token.pending() && !tokenInFlight) groups.push(emptyRecords())
   groups.forEach(function (records) {
-    dispatch(makeBatch(records, why), exit)
+    dispatch(makeBatch(records, why), exit, left)
   })
   return groups.length > 0
 }
@@ -1946,6 +2017,7 @@ C.transport = {
     endpoint = url
     header = fixedHeader
     batchUrl = currentUrl()
+    if (mayBorrow()) loan = new AbortController()
     C.onStop(function () {
       clearTimeout(timer)
     })
@@ -1966,20 +2038,27 @@ C.transport = {
   identity: function (hash) {
     header.idh = hash
   },
-  /** Sends again what earlier pages of the visit (or this one) parked (an idle task after load, and every tick). */
-  resendParked: sendParked,
+  /** Sends again what earlier pages of the visit (or this one) parked, as sendParked says (an idle task after load).
+   * When that is one to ask whether cake takes uploads, the others wait for its answer only, not for the next interval:
+   * this page may be a short one. */
+  resendParked: function () {
+    sendParked(false)
+    eager = !taking
+  },
   /** Forgets everything not sent yet, here and parked (the visitor said no). */
   discard: function () {
     buffer = emptyRecords()
     bufferChars = 0
     compressing = {}
-    C.store.remove(CFG.storage.pending)
+    unanswered = {}
+    C.parked.clear()
   }
 }
 
 function tick() {
+  forgetFailed()
   var sent = C.flush('timer')
-  sendParked()
+  sendParked(sent)
   interval = sent
     ? CFG.batch.interval_min_ms
     : Math.min(interval * CFG.batch.interval_growth, CFG.batch.interval_max_ms)
@@ -2030,22 +2109,34 @@ function makeBatch(records, why) {
   return { id: header.pv + ':' + head.seq, body: body + '}', token: token, parked: false }
 }
 
-function fitsKeepalive(size) {
-  return size <= CFG.batch.keepalive_max_bytes - keepaliveInFlight
+// Whether an upload of that size can go with keepalive now: false, true, or the loan when it must borrow.
+function mayOutlive(size, left) {
+  if (size <= (left ? CFG.batch.keepalive_max_bytes : CFG.batch.keepalive_open_bytes) - keepaliveInFlight) return true
+  return loan && size <= CFG.batch.keepalive_max_bytes - keepaliveInFlight ? loan : false
 }
 
-function dispatch(batch, exit) {
+// navigator.vendor names the engine (the HTML standard's "navigator compatibility mode"), whatever the browser's name.
+// A copy left by the tab's last page means that cake may not be answering now.
+function mayBorrow() {
+  var engine = CFG.batch.keepalive_borrow_vendors.indexOf(navigator.vendor) >= 0
+  return engine && Boolean(window.AbortController) && !C.parked.items().length
+}
+
+// Whether a batch can go plain, as mayOutlive says, when the page is hidden or left. A big one of a page that is only
+// hidden is zipped first: a slow connection may not carry it plain in the time for which it may borrow.
+function mayGoPlain(size, left) {
+  return (left || size <= CFG.batch.keepalive_open_bytes) && mayOutlive(size, left)
+}
+
+function dispatch(batch, exit, left) {
   var bytes = encoder.encode(batch.body)
-  if (exit) {
-    if (fitsKeepalive(bytes.length)) post(batch, bytes, false, true)
-    else if (!batch.parked) park(batch)
-    return
-  }
-  if (window.CompressionStream && bytes.length >= CFG.batch.compress_min_bytes) {
+  var keepalive = exit && mayGoPlain(bytes.length, left)
+  if (keepalive) post(batch, bytes, false, keepalive)
+  else if (left) keep(batch) // any other upload would end with the page
+  else if (window.CompressionStream && bytes.length >= CFG.batch.compress_min_bytes) {
+    if (exit) C.parked.add(batch)
     gzipThenPost(batch, bytes)
-    return
-  }
-  postKeepingCopy(batch, bytes, false)
+  } else postKeepingCopy(batch, bytes, false)
 }
 
 function gzipThenPost(batch, bytes) {
@@ -2068,28 +2159,70 @@ function gzipThenPost(batch, bytes) {
   )
 }
 
-// At exit a gzip still being made cannot be waited for: those batches go plain.
-function sendCompressingPlain() {
+// At exit a gzip still being made cannot be waited for: those batches go plain. One that is too big for that is kept,
+// and goes gzipped if the page is still there then.
+function sendCompressingPlain(left) {
   Object.keys(compressing).forEach(function (id) {
     var batch = compressing[id]
-    delete compressing[id]
-    dispatch(batch, true)
+    var bytes = encoder.encode(batch.body)
+    var keepalive = mayGoPlain(bytes.length, left)
+    if (keepalive) {
+      delete compressing[id]
+      post(batch, bytes, false, keepalive)
+    } else if (left) keep(batch)
+    else C.parked.add(batch)
+  })
+}
+
+// What is on its way without keepalive ends with the page (in Chrome and Firefox before the page hears it is left).
+function sendUnanswered() {
+  Object.keys(unanswered).forEach(function (id) {
+    var upload = unanswered[id]
+    if (mayOutlive(upload.payload.byteLength, true)) post(upload.batch, upload.payload, upload.gzipped, true)
+    else keep(upload.batch)
+  })
+}
+
+// An upload without keepalive that failed may have ended with the page, so it stays in unanswered for a while. Then the
+// page is still there, and it was the connection: the parked copy goes again in its turn, or the batch is lost.
+function forgetFailed() {
+  Object.keys(unanswered).forEach(function (id) {
+    var upload = unanswered[id]
+    if (!upload.failed || C.now() - upload.failed < CFG.batch.interval_max_ms) return
+    delete unanswered[id]
+    keep(upload.batch)
   })
 }
 
 // A batch too big for keepalive dies with the page if the page is left before cake answers: park a copy first.
 function postKeepingCopy(batch, payload, gzipped) {
-  var keepalive = fitsKeepalive(payload.byteLength)
-  if (!keepalive && !batch.parked) park(batch)
+  var keepalive = mayOutlive(payload.byteLength, false)
+  if (!keepalive) C.parked.add(batch)
   post(batch, payload, gzipped, keepalive)
 }
 
+// The batch does not go now: a copy is kept for later, or it is lost, and counted, once. After the visitor said no it
+// is dropped, not kept for a later start().
+function keep(batch) {
+  if (C.off || C.parked.add(batch) || batch.lost) return
+  batch.lost = true
+  dropped.b++
+}
+
+// keepalive: as mayOutlive says.
 function post(batch, payload, gzipped, keepalive) {
   var size = payload.byteLength
+  var borrowed = keepalive !== true && keepalive
+  var due = borrowed && setTimeout(function () {
+    borrowed.abort()
+  }, CFG.batch.keepalive_borrow_ms)
+  delete unanswered[batch.id]
   if (keepalive) keepaliveInFlight += size
+  else unanswered[batch.id] = { batch: batch, payload: payload, gzipped: gzipped }
   if (batch.token) tokenInFlight = true
   sending[batch.id] = true
   var settled = function () {
+    clearTimeout(due)
     if (keepalive) keepaliveInFlight -= size
     if (batch.token) tokenInFlight = false
     delete sending[batch.id]
@@ -2097,65 +2230,56 @@ function post(batch, payload, gzipped, keepalive) {
   fetch(endpoint + (gzipped ? CFG.gzip_query : ''), {
     method: 'POST',
     body: payload,
-    keepalive: keepalive,
+    keepalive: Boolean(keepalive),
+    signal: borrowed ? borrowed.signal : undefined,
     credentials: 'omit',
     headers: { 'Content-Type': CFG.content_type }
   }).then(
     function (response) {
       settled()
+      delete unanswered[batch.id]
       if (response.ok && batch.token) C.token.accepted(batch.token)
       // Kept for later only when cake may take it then (busy, down); a refusal (wrong key, too big) is final.
-      if (response.ok || CFG.batch.retry_statuses.indexOf(response.status) < 0) unpark(batch)
-      else if (!batch.parked) park(batch)
+      taking = response.ok || CFG.batch.retry_statuses.indexOf(response.status) < 0
+      if (!taking) {
+        keep(batch)
+        return
+      }
+      C.parked.remove(batch)
+      if (eager) {
+        eager = false
+        sendParked(false)
+      }
     },
     function () {
       settled()
-      if (!batch.parked) park(batch)
+      // What was cancelled goes again at once, and so does the first that borrowed and failed: the website's own uploads
+      // may have left no room for it. Without keepalive: Firefox takes a moment to give the bytes back.
+      if (borrowed && (borrowed === loan || borrowed.signal.aborted)) {
+        loan = null
+        if (C.off) return
+        C.parked.add(batch)
+        post(batch, payload, gzipped, false)
+        return
+      }
+      taking = false
+      if (unanswered[batch.id]) unanswered[batch.id].failed = C.now()
+      else keep(batch)
     }
   )
 }
 
-function readParked() {
-  try {
-    var items = JSON.parse(C.store.get(CFG.storage.pending) || '[]')
-    return Array.isArray(items) ? items : []
-  } catch (e) {
-    return []
-  }
-}
-
-function park(batch) {
-  if (C.off) return // the visitor said no: an upload that fails now is dropped, not kept for a later start()
-  var items = readParked()
-  var chars = batch.body.length
-  items.forEach(function (item) {
-    chars += item.body.length
-  })
-  var stored = chars <= CFG.batch.pending_max_bytes
-  if (stored) {
-    items.push({ id: batch.id, body: batch.body })
-    stored = C.store.set(CFG.storage.pending, JSON.stringify(items))
-  }
-  if (stored) batch.parked = true
-  else dropped.b++
-}
-
-function unpark(batch) {
-  if (!batch.parked) return
-  var items = readParked().filter(function (item) {
-    return item.id !== batch.id
-  })
-  if (items.length) C.store.set(CFG.storage.pending, JSON.stringify(items))
-  else C.store.remove(CFG.storage.pending)
-  batch.parked = false
-}
-
-// Parked batches (this page's or an earlier page's of the visit) go again; each keeps its own pv and seq.
-function sendParked() {
+// Parked batches (this page's or an earlier page's of the visit) go again; each keeps its own pv and seq. All of them
+// while cake takes uploads; otherwise the batch just sent (sentOne) asks whether it does, or else a parked one. They
+// take turns, so that one which cake never takes doesn't hold up the others.
+function sendParked(sentOne) {
   if (C.off) return
-  readParked().forEach(function (item) {
-    if (sending[item.id] || compressing[item.id]) return
-    dispatch({ id: item.id, body: item.body, token: null, parked: true }, false)
+  var items = C.parked.items().filter(function (item) {
+    return !sending[item.id] && !compressing[item.id]
+  })
+  if (!taking && items.length) items = sentOne ? [] : [items[asked++ % items.length]]
+  items.forEach(function (item) {
+    dispatch({ id: item.id, body: item.body, token: null, parked: true }, false, false)
   })
 }
   }).call(SCOPE)
@@ -2612,11 +2736,38 @@ function probeRound() {
 }
 
 // ---------------------------------------------------------------- 2. history writes in a hidden frame
+// How V8 writes a built-in function's source and the stack of an error. JavaScriptCore and SpiderMonkey put line breaks
+// in the first, and write each frame of the second as name@place.
+var V8_BUILT_IN = 'function eval() { [native code] }'
+var V8_STACK = /^Error\n    at /
+
+// Whether the browser runs V8, as of the browser engines only Blink does. Two signs must agree, so that another engine
+// that takes one of them up one day isn't taken for V8: how it writes a built-in function's source, and that it asks
+// Error.prepareStackTrace for an error's stack or writes the stack as V8 does. (realm is a new frame's window, where no
+// script of the page has been. But a script that the browser's driver puts into every frame may have locked
+// Error.prepareStackTrace there.) False when it can't be told.
+function runsV8(realm) {
+  var asked = false
+  try {
+    Reflect.set(realm.Error, 'prepareStackTrace', function () {
+      asked = true
+    })
+    var stack = new realm.Error().stack
+    return (asked || V8_STACK.test(stack)) && realm.eval.toString() === V8_BUILT_IN
+  } catch (e) {
+    return false
+  }
+}
+
 // A burst of history writes makes Chrome's browser process queue them, and any synchronous call into it meanwhile
 // (navigator.plugins, Notification.permission, the site's own document.cookie) waits, ~0.1 s for 300 at once. So
 // the writes go in short bursts (CFG.env.frame_burst_writes every frame_burst_gap_ms), still well inside Chrome's
 // counting window, and cake_main.js runs this once per tab session, when idle. The frame is marked, so raw.js does not
 // report it and rrweb records only an empty placeholder for it; calls done(record) when finished.
+//
+// Only Blink gets the writes, as the protection is its own. WebKit counts the writes of a page and of its frames
+// together and refuses more than 100 in 10 s: these would use up the site's own, and its router's next
+// history.pushState would throw. The engine is asked, not the user agent: on an iPhone, Chrome runs WebKit too.
 function frameChecks(done) {
   var frame = document.createElement('iframe')
   frame.setAttribute(CFG.env.probe_attr, '')
@@ -2632,6 +2783,10 @@ function frameChecks(done) {
     record.iframeSharesRealm = frame.contentWindow.Navigator === window.Navigator
   } catch (e) {
     record.error = String(e)
+    finish()
+    return
+  }
+  if (!runsV8(frame.contentWindow)) {
     finish()
     return
   }
@@ -3604,9 +3759,11 @@ function queueDetectors() {
 }
 
 var exited = false
+var left = false // pagehide came: browsers say "hidden" only after it, and what is sent then is the page's last too
 
 // At exit only cheap work: the page is going and the next one is waiting for it.
 function onLeave(why) {
+  left = left || why === 'pagehide'
   if (!exited) {
     exited = true
     step('globals', C.env.atExit)
@@ -3616,7 +3773,7 @@ function onLeave(why) {
     C.push('x', { t: C.now(), ty: 'leave', why: why })
   }
   C.session.save()
-  C.flush('exit')
+  C.flush('exit', left)
 }
 
 function stop() {
@@ -3662,11 +3819,11 @@ function begin() {
   })
   C.listen(document, 'visibilitychange', function () {
     if (document.visibilityState === 'hidden') onLeave('hidden')
-    else exited = false
+    else exited = left = false
   })
   C.listen(window, 'pageshow', function (e) {
     if (!e.persisted) return
-    exited = false // back from the back-forward cache: recording goes on, the next exit is a new one
+    exited = left = false // back from the back-forward cache: recording goes on, the next exit is a new one
     C.push('x', { t: C.now(), ty: 'pageshow', persisted: true })
   })
   // The replay's first snapshot in a task of its own, right after this one. rrweb first, then the DOM watch: rrweb

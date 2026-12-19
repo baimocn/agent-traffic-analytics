@@ -1,10 +1,12 @@
 // The built app for the page tests: Vite builds it once per test file into a scratch folder, served the way the
 // screenshot server serves dist/ (scripts/shots.mjs: the fixture /api and cake's /static/ player files), and
 // Playwright's Chromium opens it. The samples the pages show are read from src/data/fixtures/ for the expectations.
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { webkit } from "playwright-core"
 import { build } from "vite"
 import { launch, pickStyle, serve } from "../scripts/shots.mjs"
 
@@ -53,6 +55,22 @@ export async function startApp() {
   }
 }
 
+/** A test file's app in Chromium, and in WebKit, the engine of Safari, where Playwright's is installed (npx
+ *  playwright-core install webkit): gives what runs a test in each; WebKit's is skipped, saying why, where it isn't. */
+export function inBrowsers() {
+  const missing = !existsSync(webkit.executablePath()) && "needs Playwright's WebKit (npx playwright-core install webkit)"
+  let app, safari
+  before(async () => {
+    app = await startApp()
+    if (!missing) safari = await webkit.launch()
+  })
+  after(async () => { await safari?.close(); await app?.close() })
+  return (name, run) => {
+    test(`Chromium: ${name}`, () => run(app))
+    test(`WebKit: ${name}`, { skip: missing }, () => run({ ...app, browser: safari }))
+  }
+}
+
 /** How each agent avatar under `locator` is drawn: its body's outline (which blob) and its fill, as the browser paints
  *  them. */
 export const avatarLooks = (locator) => locator.locator("svg.avatar").evaluateAll((avatars) => avatars.map((avatar) => {
@@ -69,6 +87,33 @@ export const unsureGrey = (page) => page.evaluate(() => {
   probe.remove()
   return grey
 })
+
+/** The widths the sessions' rows are checked at (px): small and large phones, a tablet held upright, desktops. */
+export const TABLET = 768, ROW_WIDTHS = [320, 360, 390, 430, TABLET, 1024, 1280]
+
+/** What is out of place in a page's session rows: a tag, words or a timeline past the row's edges or over another part
+ *  of it, or a tag that cuts its own words off. Empty when every row is right. */
+export const outOfPlace = (page) => page.locator('a[href*="#/sessions/"]').evaluateAll((rows) => rows.flatMap((row) => {
+  const name = (el) => el.textContent.replace(/\s+/g, " ").trim() || "the timeline"
+  const edge = row.getBoundingClientRect(), wrong = []
+  const words = [...row.querySelectorAll("span, b")].filter((el) => !el.closest('[data-slot="badge"], svg') && [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()))
+  const parts = [...row.querySelectorAll('[data-slot="badge"], [data-mini-timeline]'), ...words]
+    .map((el) => ({ el, box: el.getBoundingClientRect() })).filter(({ box }) => box.width > 0)
+  for (const [i, { el, box }] of parts.entries()) {
+    const past = Math.round(Math.max(box.right - edge.right, edge.left - box.left))
+    if (past > 0) wrong.push(`${name(el)}: ${past}px past its row`)
+    if (el.dataset.slot === "badge" && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) wrong.push(`${name(el)}: cut off`)
+    for (const other of parts.slice(i + 1)) {
+      const wide = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left), high = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top)
+      if (wide > 1 && high > 1 && !el.contains(other.el) && !other.el.contains(el)) wrong.push(`${name(el)} over ${name(other.el)}`)
+    }
+  }
+  return wrong
+}))
+
+/** The agents' tags of a page's session rows whose words take more than one line. */
+export const wrapped = (page) => page.locator('a[href*="#/sessions/"] [data-slot="badge"][data-variant="tag"]').evaluateAll((tags) => tags
+  .filter((tag) => tag.getBoundingClientRect().height > parseFloat(getComputedStyle(tag).minHeight) + 1).map((tag) => tag.textContent.replace(/\s+/g, " ").trim()))
 
 /** Once a scroll has landed: the browser tells the page about a scroll on the next frame, and a tooltip open by then
  *  closes on it (Radix closes tooltips on scroll), so a test focuses a trigger only after this. */

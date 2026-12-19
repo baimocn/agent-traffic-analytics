@@ -290,6 +290,7 @@
   "log_lines_skipped": "{name} can't read some lines of a log import ({count} in this batch). The first one failed with {error}. It counts them as bad lines and reads the others.",
   "request_failed": "{name} can't answer {method} {path} because of this error: {error}. It answers 500 and closes the connection.",
   "request_cut": "{name} can't finish answering {method} {path} because of this error: {error}. It closes the connection.",
+  "connection_failed": "{name} can't answer a request because of this error: {error}. It closes the connection.",
   "seal_skipped": "{name} can't write the {stream} events of session {session} (window {window}) to a replay file because of this error: {error}. They stay in the database, and it tries again later.",
 
   "ping_sent": "Self-check visit sent (page script HTTP {status}); it is marked as a test.",

@@ -93,7 +93,17 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
+  /* A page that draws nothing (its files don't come, or a script fails) isn't left blank: index.html holds some words
+     that show once the root has stayed empty for as long as a page waits without a word (src/lib/slow.ts SLOW_MS). They
+     take no script, and their style is there too, for a page without this stylesheet; here it only holds its own
+     (important) against [hidden] and the rule above, as the delay is no motion. */
+  #root:empty + #not-drawn { display: block !important; }
+  #not-drawn span { animation: not-drawn 0s 10s both !important; }
+  /* While a stylesheet or a font is on its way, Safari paints nothing of a page that has little on it: neither those
+     words nor a short page, such as the login. A picture over 32 px counts as enough, one that nobody sees too. */
+  #for-safari { position: fixed; visibility: hidden; }
 }
+@keyframes not-drawn { from { visibility: hidden; } }
 
 /* Pattern utilities, colours from tokens: Unknown's dots, the half human, half agent dot of Human + agent, and agent
    hatching for high contrast */

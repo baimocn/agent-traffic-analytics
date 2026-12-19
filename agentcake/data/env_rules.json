@@ -197,7 +197,7 @@
       "grade": "measured", "date": "2026-11-11",
       "evidence": "Lab 2026-11-11: 22 of 22 Playwright sessions applied 300; 4 of 4 Claude in Chrome stopped at 200. Lab 2026-11-09: every visit launched by Playwright or Puppeteer, the stealth one (V08) included; 0 of 3 humans; not V18, which connected to a Chrome it did not launch.",
       "sources": ["rebrowser:ipcFloodingProtection", "lab"],
-      "collisions": "A person who starts Chrome with --disable-ipc-flooding-protection (rare). Firefox and Safari throw instead of applying, so the rule is limited to Chrome user agents."
+      "collisions": "A person who starts Chrome with --disable-ipc-flooding-protection (rare). Other engines have limits of their own (Safari refuses more than 100 writes; one Firefox applied all 300), so the rule is limited to Chrome user agents, and since 0.6.8 cake.js makes the writes only in a browser built on Blink."
     },
     {
       "id": "env.auto.document-intercepted", "layer": "env", "kind": "automation", "half": "page", "scope": "page", "strength": "hard", "enabled": true,

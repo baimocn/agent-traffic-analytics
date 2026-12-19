@@ -1,8 +1,10 @@
 // The pages' only way to cake's data: typed GET / POST of the JSON in ./types.ts, and useApi() for what every
-// page shows before its data is there (loading) or when it can't get it (failed). Same idea as PostHog 1.0.0's
-// frontend/src/Api.js (MIT): one small fetch wrapper that turns the server's error body into an error. No code copied.
+// page shows before its data is there (loading, and slow once the answer takes long) or when it can't get it (failed).
+// Same idea as PostHog 1.0.0's frontend/src/Api.js (MIT): one small fetch wrapper that turns the server's error body
+// into an error. No code copied.
 import { useEffect, useRef, useState, type DependencyList } from "react"
 import { PRODUCT_NAME } from "@/lib/product"
+import { LOST_MS, SLOW_MS } from "@/lib/slow"
 import type { SessionDeletion } from "./session-types"
 import type { DateRange, FunnelReport, LoginPayload, LoginState, Overview, OverviewQuery, PasswordPayload, Registration, ReplayChunk, SessionDetail, SessionsPage, SessionsQuery, Settings, SettingsUpdate, Setup, SignupPayload, Timezones, WebAnalytics, WebQuery } from "./types"
 
@@ -121,25 +123,64 @@ export const api = {
 }
 
 type LoadState<T> = { status: "loading" } | { status: "failed"; error: ApiError } | { status: "ready"; data: T }
-export type ApiState<T> = LoadState<T> & { retry: () => void }
+/** slow: the latest request has gone unanswered for SLOW_MS (src/lib/slow.ts), also while older data is shown; it stays
+ *  on its way. retry: cancels it and asks again. */
+export type ApiState<T> = LoadState<T> & { slow: boolean; retry: () => void }
 
-/** Calls `load` on mount and whenever `deps` change (list what `load` reads, as for useEffect). While new data loads
- *  the old data stays on screen, so a filter change doesn't blank the page; an answer that arrives after a newer
- *  request, or after the page is gone, is dropped. */
-export function useApi<T>(load: (signal: AbortSignal) => Promise<T>, deps: DependencyList): ApiState<T> {
+const triedAgain = new Set<() => void>()
+/** Who is told at each Try again of a page's data: what a page asks without showing that it does (the top bar's
+ *  address, pages/project.tsx), to ask again too. Returns how to stop. */
+export function onTryAgain(listener: () => void) {
+  triedAgain.add(listener)
+  return () => { triedAgain.delete(listener) }
+}
+
+/** Calls `load` on mount and whenever `deps` change (list what `load` reads, as for useEffect); null: nothing to ask
+ *  for yet. While new data loads the old data stays on screen, so a filter change doesn't blank the page (an error
+ *  doesn't: it would read as the new request's); an answer that arrives after a newer request, or after the page is
+ *  gone, is dropped. */
+export function useApi<T>(load: (signal: AbortSignal) => Promise<T> | null, deps: DependencyList): ApiState<T> {
   const [state, setState] = useState<LoadState<T>>({ status: "loading" })
+  const [slow, setSlow] = useState(false)
   const [attempt, setAttempt] = useState(0)
   // `load` is a new function on every render; `deps` says when it actually asks for something else.
   useEffect(() => {
+    setState((was) => (was.status === "failed" ? { status: "loading" } : was))
     const controller = new AbortController()
-    load(controller.signal).then(
-      (data) => { if (!controller.signal.aborted) setState({ status: "ready", data }) },
-      (error: unknown) => { if (!controller.signal.aborted) setState({ status: "failed", error: asApiError(error) }) },
-    )
-    return () => controller.abort()
+    const asked = load(controller.signal)
+    if (!asked) return
+    const timer = setTimeout(() => setSlow(true), SLOW_MS)
+    const over = () => { clearTimeout(timer); setSlow(false) }
+    const settle = (now: LoadState<T>) => { if (!controller.signal.aborted) { over(); setState(now) } }
+    asked.then((data) => settle({ status: "ready", data }), (error: unknown) => settle({ status: "failed", error: asApiError(error) }))
+    return () => { controller.abort(); over() }
   }, [...deps, attempt])
-  const retry = () => { setState({ status: "loading" }); setAttempt((n) => n + 1) }
-  return { ...state, retry }
+  const retry = () => {
+    setAttempt((n) => n + 1)
+    triedAgain.forEach((tell) => tell())
+  }
+  return { ...state, slow, retry }
+}
+
+/** Asks again every `everyMs` while the page is open (null: not now) and hands each answer to `take`: one request at a
+ *  time, so that a server that stops answering isn't left with more and more of them (a browser sends only a few at
+ *  once, and the page's own would wait behind them); one unanswered after LOST_MS is given up for the next. What fails
+ *  is asked again as everything is. */
+export function usePoll<T>(ask: (signal: AbortSignal) => Promise<T>, take: (answer: T) => void, everyMs: number | null) {
+  const now = useRef({ ask, take })
+  now.current = { ask, take }
+  useEffect(() => {
+    if (everyMs === null) return
+    let sent: { controller: AbortController; at: number } | null = null
+    const timer = setInterval(() => {
+      if (sent && performance.now() - sent.at < LOST_MS) return
+      sent?.controller.abort()
+      const mine = sent = { controller: new AbortController(), at: performance.now() }
+      now.current.ask(mine.controller.signal).then((answer) => { if (sent === mine) now.current.take(answer) }, () => undefined)
+        .finally(() => { if (sent === mine) sent = null })
+    }, everyMs)
+    return () => { clearInterval(timer); sent?.controller.abort(); sent = null }
+  }, [everyMs])
 }
 
 /** A request a filter starts as it is picked: the page's useApi `load` takes it (`take`) instead of asking again, so it

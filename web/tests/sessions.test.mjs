@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs"
 import { after, before, test } from "node:test"
 import { integer } from "../src/lib/format.ts"
 import { WORDS } from "../src/lib/words.ts"
-import { VISIT_UPGRADE, avatarLooks, openTab, sample, startApp, unsureGrey } from "./app.mjs"
+import { ROW_WIDTHS, TABLET, VISIT_UPGRADE, avatarLooks, openTab, outOfPlace, sample, startApp, unsureGrey, wrapped } from "./app.mjs"
 
 const judging = JSON.parse(readFileSync(new URL("../../agentcake/data/judging.en.json", import.meta.url), "utf8"))
 /** The likely intents' names, in the order the API tries them (agentcake/data/intent.json). */
@@ -343,6 +343,21 @@ test("a table row's empty key (a referring domain without a referrer) reaches /a
     await tab.page.getByText(`${WORDS.web.dimensions.referring_domain}: ${WORDS.web.direct}`).waitFor({ timeout: WAIT_MS })
     assert.ok(sessionsAsked(tab.requests).some((q) => q.dimension === "referring_domain" && q.key === ""))
   } finally { await tab.close() }
+})
+
+test("every session's row keeps its agents' tags whole, inside it and off its timeline and date, from a small phone to a desktop, and each on one line from a tablet on, in both styles", async () => {
+  assert.ok(list.results.some((s) => s.agents?.length > 1), "the sample has a session two agents acted in")
+  for (const style of ["cake", "minimal"]) {
+    const tab = await open("", style)
+    try {
+      await tab.page.locator('a[href*="#/sessions/"]').first().waitFor({ timeout: WAIT_MS })
+      for (const width of ROW_WIDTHS) {
+        await tab.page.setViewportSize({ width, height: 900 })
+        assert.deepEqual(await outOfPlace(tab.page), [], `${style}, ${width}px`)
+        if (width >= TABLET) assert.deepEqual(await wrapped(tab.page), [], `${style}, ${width}px: one line each`)
+      }
+    } finally { await tab.close() }
+  }
 })
 
 test("on a phone the filter tags wrap inside the bar at the small radius in both styles; a path filter says Script bots aren't counted", async () => {

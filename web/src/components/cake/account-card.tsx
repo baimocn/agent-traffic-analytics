@@ -16,8 +16,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PasswordInput } from "@/components/ui/password-input"
+import { useSlow } from "@/lib/slow"
 import { WORDS } from "@/lib/words"
 import { SettingRow } from "./bits"
+import { SlowChange } from "./page-state"
 
 /** How the last press of "Change password" went; each message is the server's sentence, or the page's own when the
  *  server didn't answer. */
@@ -48,7 +50,7 @@ export function AccountCard({ email, reset, outcome, onChange, focus = true, for
   const [current, setCurrent] = useState("")
   const [password, setPassword] = useState("")
   const [forgot, setForgot] = useState(forgotOpen)
-  const sending = outcome.state === "sending"
+  const sending = outcome.state === "sending", slow = useSlow(sending)
   const filled = current !== "" && password !== ""
   useEffect(() => {
     if (focus && (outcome.state === "refused" || outcome.state === "later")) currentField.current?.focus()
@@ -92,6 +94,7 @@ export function AccountCard({ email, reset, outcome, onChange, focus = true, for
           {outcome.state === "done" && <Alert variant="ok"><CircleCheck aria-hidden /><AlertDescription>{W.changed}</AlertDescription></Alert>}
           {outcome.state === "refused" && <Alert variant="destructive"><TriangleAlert aria-hidden /><AlertDescription className="break-words">{outcome.message}</AlertDescription></Alert>}
           {outcome.state === "later" && <Alert variant="warn"><TriangleAlert aria-hidden /><AlertDescription className="break-words">{outcome.message}</AlertDescription></Alert>}
+          {slow && <SlowChange />}
           <p className="text-xs text-muted-foreground">{W.note}</p>
           <div>
             <Button type="submit" variant="outline" disabled={!filled || sending} aria-busy={sending || undefined}>

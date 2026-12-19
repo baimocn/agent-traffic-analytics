@@ -34,6 +34,9 @@ const badgeVariants = cva(
         // words that may be longer than the line, as a filter's value: it shrinks with its row and wraps (breaking a
         // long word only where it must), at the small radius in both styles so no corner cuts a letter off
         wrap: "h-auto min-h-6 min-w-0 shrink whitespace-normal wrap-break-word text-left rounded-md minimal:rounded-md",
+        // a name that is one line wherever its line has the room, and looks as it does by default then (a radius the
+        // one line is too low to show in full); where it hasn't, it shrinks with the row and its words wrap
+        name: "h-auto min-h-6 min-w-0 shrink whitespace-normal text-left minimal:rounded-4xl",
       },
     },
     defaultVariants: {

@@ -18,14 +18,14 @@ const BAD_REQUEST = 400, CONFLICT = 409
 
 export function RegistrationGate({ children }: { children: ReactNode }) {
   // asked only once the login gate is open (pages/login.tsx); its loading note is on screen from the start, so the
-  // page keeps one loading note however long the gate's first answer takes
-  const { open, registrationAsked } = useLoginView()
+  // page keeps one loading note however long the gate's first answer takes: until then it is about that answer
+  const { open, first, registrationAsked } = useLoginView()
   const asks = open && !registrationAsked
-  const registration = useApi((signal) => (asks ? api.registration(signal) : new Promise<never>(() => undefined)), [asks])
+  const registration = useApi((signal) => (asks ? api.registration(signal) : null), [asks])
   const [through, setThrough] = useState(false)
   if (through || registrationAsked) return <>{children}</>
   return (
-    <Loaded state={registration} what={PRODUCT_NAME}>
+    <Loaded state={open ? registration : { status: "loading", slow: first.slow, retry: first.retry }} what={PRODUCT_NAME}>
       {(r) => (r.registered ? <>{children}</> : <RegisterStep rules={r} onThrough={() => setThrough(true)} />)}
     </Loaded>
   )

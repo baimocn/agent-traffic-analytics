@@ -21,9 +21,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PasswordInput } from "@/components/ui/password-input"
 import { PRODUCT_NAME } from "@/lib/product"
+import { useSlow } from "@/lib/slow"
 import { WORDS } from "@/lib/words"
 import { PageHeader } from "./bits"
 import { Crumb } from "./crumb"
+import { SlowChange } from "./page-state"
 
 /** Why the login page is shown, how the last press went, or why there is no form: each message is the server's
  *  sentence, or the page's own when the server didn't answer or gave none. */
@@ -60,7 +62,7 @@ export function LoginCard({ outcome, onLogIn, creating = false, onCreate, reset,
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [forgot, setForgot] = useState(forgotOpen)
-  const sending = outcome.state === "sending"
+  const sending = outcome.state === "sending", slow = useSlow(sending)
   const filled = email.trim() !== "" && password !== ""
   useEffect(() => {
     if (focus && (outcome.state === "refused" || outcome.state === "later")) secret.current?.focus()
@@ -105,6 +107,7 @@ export function LoginCard({ outcome, onLogIn, creating = false, onCreate, reset,
               </fieldset>
               {outcome.state === "refused" && <Said variant="destructive" message={outcome.message} />}
               {(outcome.state === "ended" || outcome.state === "later") && <Said variant="warn" message={outcome.message} />}
+              {slow && <SlowChange />}
               <div>
                 <Button type="submit" disabled={!filled || sending} aria-busy={sending || undefined}>
                   {sending && <LoaderCircle className="animate-spin" aria-hidden />}{creating ? W.createButton : W.button}

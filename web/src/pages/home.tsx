@@ -11,7 +11,7 @@
 // don't connect the website: the home page stays here until the website's own first session (recorded.site), and the
 // dashboard shows the same page until the first session of any kind. Data: /api/setup and /api/settings; POST
 // /api/settings saves the address.
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { ChevronDown, ChevronUp, Code, List, Monitor, Plug, Server } from "lucide-react"
 import { Navigate, useLocation, useNavigate } from "react-router"
 import { Badge } from "@/components/ui/badge"
@@ -23,11 +23,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { CopyBlock, DocumentLink, Status } from "@/components/cake/bits"
 import { OnboardingLayout, OnboardingStep, OrSeparator } from "@/components/cake/onboarding"
-import { Loaded } from "@/components/cake/page-state"
+import { Loaded, SlowChange } from "@/components/cake/page-state"
 import { SessionRow } from "@/components/cake/session-row"
-import { api, asApiError, useApi } from "@/data/api"
+import { api, asApiError, useApi, usePoll } from "@/data/api"
 import type { SessionSummary, Settings, Setup } from "@/data/types"
 import { PRODUCT_NAME } from "@/lib/product"
+import { onceSaved, useSlow } from "@/lib/slow"
 import { WORDS } from "@/lib/words"
 import { useSetProjectDomain, useSetWebsiteConnected } from "@/pages/project"
 
@@ -56,24 +57,24 @@ function Steps({ setup, initial, onOpen }: { setup: Setup; initial: Settings; on
   const [saved, setSaved] = useState(initial.site_domain)
   const [domain, setDomain] = useState(initial.site_domain)
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const [manual, setManual] = useState(false)
   const [first, setFirst] = useState<SessionSummary | null>(null)
   const setProjectDomain = useSetProjectDomain(), setConnected = useSetWebsiteConnected()
   // Step 4: asked again until the website's first session is there (within refresh_ms of its arrival); a session the
   // demo shop of an earlier AgentCake recorded isn't the website's.
-  useEffect(() => {
-    if (first) return undefined
-    const timer = setInterval(() => {
-      api.sessions({}).then((page) => {
-        const fromSite = page.results.filter((s) => !s.demo_shop)
-        if (fromSite.length) { setFirst(fromSite[fromSite.length - 1]); setConnected() }
-      }, () => undefined)
-    }, initial.refresh_ms)
-    return () => clearInterval(timer)
-  }, [first, initial.refresh_ms, setConnected])
-  const save = () => api.saveSettings({ site_domain: domain }).then(
-    (answer) => { setSaved(answer.site_domain); setDomain(answer.site_domain); setProjectDomain(answer.site_domain); setError(null) },
-    (e: unknown) => setError(asApiError(e).message))
+  usePoll((signal) => api.sessions({}, signal), (page) => {
+    const fromSite = page.results.filter((s) => !s.demo_shop)
+    if (fromSite.length) { setFirst(fromSite[fromSite.length - 1]); setConnected() }
+  }, first ? null : initial.refresh_ms)
+  const slow = useSlow(saving)
+  const save = () => {
+    setSaving(true)
+    setError(null)
+    return api.saveSettings({ site_domain: domain }).then(
+      (answer) => { setSaved(answer.site_domain); setDomain(onceSaved(domain, answer.site_domain)); setProjectDomain(answer.site_domain) },
+      (e: unknown) => setError(asApiError(e).message)).finally(() => setSaving(false))
+  }
   const onServer = initial.route === "server"
   return (
     <OnboardingLayout
@@ -101,9 +102,10 @@ function Steps({ setup, initial, onOpen }: { setup: Setup; initial: Settings; on
             <Label htmlFor="site-domain">Website domain</Label>
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void save() }}>
               <Input id="site-domain" value={domain} placeholder="shop.example.com" onChange={(e) => setDomain(e.target.value)} aria-describedby="site-domain-about" />
-              <Button type="submit" variant="outline" disabled={domain === saved}>Save</Button>
+              <Button type="submit" variant="outline" disabled={saving || domain === saved}>Save</Button>
             </form>
             {error && <Alert variant="destructive"><AlertDescription>Unable to save your website address. {error}</AlertDescription></Alert>}
+            {slow && <SlowChange />}
             <p id="site-domain-about" className="text-xs text-muted-foreground">{PRODUCT_NAME} still stores visits from other sites, but excludes them from the dashboard.</p>
           </OnboardingStep>
 

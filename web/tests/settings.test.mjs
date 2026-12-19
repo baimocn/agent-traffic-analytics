@@ -25,9 +25,9 @@ before(async () => { app = await startApp() })
 after(() => app?.close())
 
 /** The settings page with /api/settings answered by `answer` (a POST merges its body in, as cake saves it) and every
- *  post noted; then() swaps the answer later on. */
-async function open(answer = settings) {
-  const tab = await openTab(app)
+ *  post noted; then() swaps the answer later on. `look`: openTab's width and style. */
+async function open(answer = settings, look = {}) {
+  const tab = await openTab(app, look)
   const posts = [], deletes = []
   let current = answer
   await tab.page.route("**/api/settings", (route) => {
@@ -148,6 +148,37 @@ test("the cards come in three rows of two, each row's cards starting and ending 
     assert.equal(rows.length, 3)
     for (const row of rows) assert.deepEqual(row, [{ top: 0, bottom: 0 }, { top: 0, bottom: 0 }], JSON.stringify(rows))
   } finally { await tab.close() }
+})
+
+test("on a 320 px phone every card stays on the page and its words inside it, a long data folder's path too", async () => {
+  const long = { ...settings, database: { ...settings.database, path: "/srv/agentcake_data_of_the_flowers_and_plants_shop/cake.db" } }
+  const wrong = {}
+  for (const style of ["minimal", "cake"]) {
+    const tab = await open(long, { width: 320, style })
+    try {
+      const found = await tab.page.locator('main [data-slot="card"]').evaluateAll((cards) => cards.flatMap((card) => {
+        const inner = (el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight)
+        const content = card.querySelector('[data-slot="card-content"]') ?? card, past = []
+        const edge = inner(content), off = Math.round(card.getBoundingClientRect().right - inner(card.closest("main")))
+        if (off > 0) past.push(`a card ${off}px past the page's`)
+        const texts = document.createTreeWalker(card, NodeFilter.SHOW_TEXT)
+        for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+          if (!node.textContent.trim() || node.parentElement.closest(".sr-only")) continue
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          let right = range.getBoundingClientRect().right // where its words end, or what cuts them off (with "…")
+          for (let box = node.parentElement; box !== card; box = box.parentElement) {
+            if (getComputedStyle(box).overflowX !== "visible") right = Math.min(right, box.getBoundingClientRect().right)
+          }
+          const by = Math.round(right - edge)
+          if (by > 0) past.push(`${node.textContent.trim().slice(0, 60)}: ${by}px`)
+        }
+        return past
+      }))
+      if (found.length) wrong[style] = found
+    } finally { await tab.close() }
+  }
+  assert.deepEqual(wrong, {})
 })
 
 test("a change is posted at once with only its field, and the page shows cake's answer", async () => {

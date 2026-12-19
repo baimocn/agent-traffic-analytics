@@ -84,9 +84,10 @@ const LOCAL_NAMES = ["127.0.0.1", "localhost"]
  *  (loginAsked), every POST and every other request noted. With passwordSet false, GET /api/login says no account is
  *  set up, and whether this data folder has registered (registered) with the registration's rules, until POST
  *  /api/signup, which answers signup() (a login by default), sets one up; POST /api/register answers register() (a
- *  registration by default); POST /api/password, with a login, answers password() (a change by default). */
-async function openDashboard({ loggedIn = false, passwordSet = true, registered = true, get, post = () => LOGGED_IN, signup = () => LOGGED_IN, register = () => ({ json: REGISTER }), password = () => LOGGED_IN, logout = () => LOGGED_OUT, answers = {} } = {}) {
-  const tab = await openTab(app)
+ *  registration by default); POST /api/password, with a login, answers password() (a change by default). `style` is the
+ *  look the browser picked, the default when it picked none. */
+async function openDashboard({ style, loggedIn = false, passwordSet = true, registered = true, get, post = () => LOGGED_IN, signup = () => LOGGED_IN, register = () => ({ json: REGISTER }), password = () => LOGGED_IN, logout = () => LOGGED_OUT, answers = {} } = {}) {
+  const tab = await openTab(app, { style })
   const dashboard = { loggedIn, passwordSet, shut: null, loginAsked: 0, posts: [], asked: [] }
   const rules = { email_pattern: REGISTER.email_pattern, email_max_chars: REGISTER.email_max_chars, company_max_chars: REGISTER.company_max_chars }
   const answer = (route, made) => (made === NO_ANSWER ? route.abort("failed") : route.fulfill(made))
@@ -519,6 +520,39 @@ test("an answer to the top bar's request from before a login, coming after it, l
     await drawn(tab.page)
     assert.ok(await address.isVisible(), "the website's address stays in the top bar")
   } finally { await tab.close() }
+})
+
+/** The widths the top bar is checked at (px): the smallest phones, today's, a tablet held upright, desktops. */
+const BAR_WIDTHS = [320, 344, 360, 375, 390, 430, 640, 768, 1024, 1280]
+
+/** What is out of place in the top bar: a link or a button past its edges, which the page cuts off, or over another. */
+const barOutOfPlace = (page) => page.locator("header > div").evaluate((bar) => {
+  const around = bar.getBoundingClientRect(), { paddingLeft, paddingRight } = getComputedStyle(bar)
+  const left = around.left + parseFloat(paddingLeft), right = around.right - parseFloat(paddingRight)
+  const parts = [...bar.querySelectorAll("a, button")].map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent.trim(), box: el.getBoundingClientRect() }))
+  return parts.flatMap(({ name, box }, i) => {
+    const past = Math.round(Math.max(box.right - right, left - box.left)), next = parts[i + 1]
+    return [...(past > 0 ? [`${name}: ${past}px past the bar`] : []), ...(next && next.box.left < box.right - 0.5 ? [`${name} over ${next.name}`] : [])]
+  })
+})
+
+test("the top bar keeps all it has in view on every screen, Log out and a long website address too", async () => {
+  const wrong = {}, domain = "flowers-and-garden-plants.shop.example.com"
+  for (const style of ["minimal", "cake"]) {
+    const tab = await openDashboard({ loggedIn: true, style })
+    await tab.page.route("**/api/settings", (route) => route.fulfill({ json: { ...sample("settings"), site_domain: domain } }))
+    try {
+      await tab.page.goto(dashboardUrl("#/settings"))
+      await pageShown(tab.page, "Settings")
+      for (const width of BAR_WIDTHS) {
+        await tab.page.setViewportSize({ width, height: 900 })
+        for (const part of [tab.page.getByRole("link", { name: domain }), logOut(tab.page)]) await part.waitFor({ timeout: WAIT_MS })
+        const found = await barOutOfPlace(tab.page)
+        if (found.length) wrong[`${style} at ${width}px`] = found
+      }
+    } finally { await tab.close() }
+  }
+  assert.deepEqual(wrong, {})
 })
 
 test("Log out ends the login and shows the login page", async () => {

@@ -17,8 +17,9 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { after, before, test } from "node:test"
 import { bytes, integer, mbToBytes, minutes } from "../src/lib/format.ts"
-import { CLARITY, RANGES, WORDS } from "../src/lib/words.ts"
-import { VISIT_UPGRADE, avatarLooks, openTab, sample, scrolled, startApp, unsureGrey } from "./app.mjs"
+import { CLARITY, RANGES, WORDS, metricName } from "../src/lib/words.ts"
+import { ROW_WIDTHS, VISIT_UPGRADE, avatarLooks, openTab, outOfPlace, sample, scrolled, startApp, unsureGrey } from "./app.mjs"
+import { pickMetric } from "./look.mjs"
 
 const WAIT_MS = 15000
 let app
@@ -938,6 +939,64 @@ const UPGRADE_SAYS = {
   backup: `${waitingTitle} ${WORDS.visitUpgrade.backup(PRODUCT)} SERVER.md.`,
 }
 
+const trendsCard = (page) => page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]', { hasText: new RegExp(`^${WORDS.trends}$`) }) })
+/** Trends' value axis: its labels' texts, those broken in two or cut off, its width, and the room left of its widest. */
+const valueAxis = (card) => card.locator("svg.recharts-surface").first().evaluate((chart) => {
+  const left = chart.getBoundingClientRect().left, plot = chart.querySelector(".recharts-cartesian-grid").getBoundingClientRect().left
+  const labels = [...chart.querySelectorAll(".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value")].map((el) => {
+    const box = el.getBoundingClientRect()
+    return { text: el.textContent, left: box.left - left, whole: el.querySelectorAll("tspan").length === 1 && box.left >= left && box.right <= plot }
+  })
+  return { texts: labels.map((label) => label.text), faults: labels.filter((label) => !label.whole).map((label) => label.text), width: plot - left, room: Math.min(...labels.map((label) => label.left)) }
+})
+/** The same once the chart rests with such labels (`like`): two reads in a row are alike. */
+async function restingAxis(page, card, like) {
+  let was = null
+  for (const until = Date.now() + WAIT_MS; Date.now() < until; await page.waitForTimeout(100)) {
+    const now = await valueAxis(card)
+    if (now.texts.length && now.texts.every((text) => like.test(text)) && JSON.stringify(now) === JSON.stringify(was)) return now
+    was = now
+  }
+  throw new Error(`Trends' value axis never rested with labels like ${like}: ${JSON.stringify(was)}`)
+}
+/** The axis's least width (trends-chart.tsx AXIS_PX), and the most room a wider one leaves beside its widest label. */
+const AXIS_PX = 46, SPARE_PX = 4
+
+test("Trends' value axis takes the room its labels need and no more: each whole and on one line inside the chart, for every metric, in either style, wide and on a phone", async () => {
+  // each metric has labels of its own, so that none is taken for the one before
+  const large = { ...web, trends: { ...web.trends, points: web.trends.points.map((p) => ({ ...p, human: { ...p.human, visitors: p.human.visitors * 1000, page_views: p.human.page_views * 1_000_000 } })) } }
+  const metrics = [[WORDS.sessions, /^\d{1,3}$/], [WORDS.visitors, /^(0|\d{1,3},\d00)$/], [WORDS.pageViews, /^(0|\d{1,3},\d00,000)$/], [WORDS.activeTime, /^\d+(\.\d+)? min$/], [WORDS.pagesPerSession, /^\d{1,2}(\.\d+)?$/]]
+  for (const style of ["minimal", "cake"]) for (const width of [1280, 390]) {
+    const tab = await open({ webAnswer: large, width, style })
+    try {
+      const card = trendsCard(tab.page)
+      for (const [metric, like] of metrics) {
+        await pickMetric(tab.page, [WORDS.trends], metricName(metric), WAIT_MS)
+        const axis = await restingAxis(tab.page, card, like), at = `${metric} at ${width} in ${style}: ${JSON.stringify(axis)}`
+        assert.deepEqual(axis.faults, [], at)
+        assert.ok(Math.abs(axis.width - AXIS_PX) < 1 || (axis.width > AXIS_PX && axis.room <= SPARE_PX), at)
+      }
+    } finally { await tab.close() }
+  }
+})
+
+test("Trends' axes have their labels when a range without sessions was shown before", async () => {
+  const none = { sessions: 0, visitors: 0, page_views: 0, active_ms: null, pages_per_session: null }
+  const empty = { ...web, trends: { ...web.trends, points: web.trends.points.map((p) => ({ ...p, human: none, agent: none })) } }
+  const tab = await open({ webAnswer: empty, query: "?range=24h" })
+  try {
+    const card = trendsCard(tab.page)
+    await card.getByText(WORDS.noSessionsInRange, { exact: true }).waitFor({ timeout: WAIT_MS })
+    await tab.page.route("**/api/web?range=7d", (route) => route.fulfill({ json: web }))
+    await tab.page.getByRole("combobox", { name: "Date range" }).click()
+    await tab.page.getByRole("option", { name: RANGES["7d"], exact: true }).click()
+    assert.deepEqual((await restingAxis(tab.page, card, /^\d{1,3}$/)).faults, [])
+    assert.notEqual(await card.locator(".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value").count(), 0)
+    await pickMetric(tab.page, [WORDS.trends], metricName(WORDS.activeTime), WAIT_MS)
+    assert.deepEqual((await restingAxis(tab.page, card, / min$/)).faults, [])
+  } finally { await tab.close() }
+})
+
 test("after an upgrade from a version before 0.6.2, the first note says how far its tabs are joined into sessions, or why it waits and what to do", async () => {
   for (const [state, upgrade] of Object.entries(VISIT_UPGRADE)) {
     const tab = await open({ answer: { ...overview, visit_upgrade: upgrade } })
@@ -964,6 +1023,22 @@ test("the upgrade note fits a phone in either style, and none shows once every t
   }
   const tab = await open({ answer: { ...overview, visit_upgrade: null } })
   try { assert.equal(await upgradeNote(tab.page).count(), 0) } finally { await tab.close() }
+})
+
+test("the Agent block's latest sessions keep every agent's tag whole and inside its row, from a small phone to a desktop, in both styles", async () => {
+  // the samples' longest names: an agent no name fits, a product's form with how sure its name is, two agents in one session
+  const latest = ["19fc-90", "f8a2-6d", "4c2d-71"].map((id) => sessions.results.find((s) => s.id === id))
+  assert.equal(latest.at(-1).agents.length, 2, "the sample has a session two agents acted in")
+  for (const style of ["cake", "minimal"]) {
+    const tab = await open({ answer: { ...overview, latest_agent: latest }, style })
+    try {
+      assert.equal(await tab.page.locator('a[href*="#/sessions/"]').count(), latest.length, `${style}: the latest sessions' rows`)
+      for (const width of ROW_WIDTHS) {
+        await tab.page.setViewportSize({ width, height: 900 })
+        assert.deepEqual(await outOfPlace(tab.page), [], `${style}, ${width}px`)
+      }
+    } finally { await tab.close() }
+  }
 })
 
 test("each agent in the Agent block links to its own label's sessions: a product's form, not the whole product", async () => {

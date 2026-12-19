@@ -238,7 +238,7 @@ class SlowClients(unittest.TestCase):
 
     def test_many_slow_connections_leave_the_listener_answering_others_then_are_dropped(self):
         """Each slow connection is taken by the listener before the next is made, so that the test never waits on
-        the listen backlog (socketserver's 5), which forty connections made at once can fill on a loaded machine."""
+        the listen backlog, however few connections a system lets wait there."""
         held_s = 3  # long enough to answer another request meanwhile on a slow machine
         with mock.patch.dict(load("data/listener.json"), {"header_s": held_s}):
             for handler, health in HANDLERS:

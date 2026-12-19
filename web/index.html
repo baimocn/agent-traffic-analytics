@@ -5,9 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <title>%VITE_PRODUCT_NAME%</title>
+    <style>
+      #root:empty + #not-drawn {
+        display: block;
+        max-width: 32rem;
+        margin: 0 auto;
+        padding: 4rem 1rem;
+        text-align: center;
+        font: 0.875rem/1.5 var(--font-sans, system-ui, sans-serif);
+        color: var(--muted-foreground, inherit);
+      }
+      #not-drawn span { animation: not-drawn 0s 10s both; }
+      @keyframes not-drawn { from { visibility: hidden; } }
+      #for-safari { position: fixed; visibility: hidden; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <p id="not-drawn" role="status" hidden><span>%VITE_PRODUCT_NAME% is taking longer than usual to load. If nothing changes, reload the page. If that doesn't help, make sure that %VITE_PRODUCT_NAME% is running and that your connection to it works. A proxy, a browser extension, or a content blocker can also keep its files from loading.</span></p>
+    <svg id="for-safari" width="33" height="33" aria-hidden="true"></svg>
+    <!-- the stylesheet -->
+    <link rel="preload" as="font" type="font/ttf" href="/src/assets/fonts/Inter-Variable.ttf" crossorigin />
+    <link rel="preload" as="font" type="font/ttf" href="/src/assets/fonts/Fredoka-Variable.ttf" crossorigin />
+    <link rel="preload" as="font" type="font/ttf" href="/src/assets/fonts/Nunito-Variable.ttf" crossorigin />
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

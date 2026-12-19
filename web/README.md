@@ -10,7 +10,9 @@ release's (`.nvmrc`, so `nvm use` picks it; `package.json` asks for 22.22.0 or n
     npm run check:ui        # UI rules + DESIGN.md token table + check:schemas
     npm test                # node --test on scripts/*.test.mjs and tests/*.test.mjs: the schema checker, the fixture /api, check:dist,
                             # and the pages in Chromium (tests/: home, dashboard, the session list, the session and replay pages,
-                            # the registration card, light under a dark system)
+                            # the registration card, light under a dark system, answers that take long or never come; and
+                            # in WebKit too where it is installed: the fonts, how index.html asks for its files, and what
+                            # it says when they don't come)
     npm run visual          # pixel diff of the component overview + 11 pages against visual/baseline/
     npm run visual:update   # accept the current look as the baseline (commit it with the change)
     npm run shots -- <dir>  # 1280px and 485px screenshots of every page, fails on horizontal scroll
@@ -28,8 +30,9 @@ compositing stage done before a frame: `STABLE_RENDERING` in `scripts/shots.mjs`
 ## Data: `/api`
 
 The pages hold no data. Each page asks cake for JSON through `src/data/api.ts` (one function per endpoint, relative URLs
-`api/…` so the pages work under any path) and shows `PageLoading` until the answer arrives, `PageError` with "Try again"
-if it doesn't (`src/components/cake/page-state.tsx`). The contract has three parts that `npm run check:ui` keeps equal:
+`api/…` so the pages work under any path) and shows `PageLoading` until the answer arrives, with "Try again" once it
+takes long (DESIGN.md §6.3), and `PageError` if it fails (`src/components/cake/page-state.tsx`). The contract has three
+parts that `npm run check:ui` keeps equal:
 
 - `src/data/types.ts`: one TypeScript type per endpoint, with the conventions (snake_case keys, times inside a session in
   milliseconds, wall-clock times formatted by the server, errors as `{"error": "…"}`);

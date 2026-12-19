@@ -20,7 +20,7 @@
 // (CAKE_PLAYWRIGHT: another playwright-core folder); Chromium is found as web/scripts/shots.mjs finds it (CAKE_CHROME:
 // another executable), WebKit and Firefox in Playwright's own cache; cake runs on python3 (CAKE_PYTHON). A browser that
 // is not installed is skipped and named in the report. Exit status 1 unless every check passes.
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import { createRequire } from "node:module"
 import path from "node:path"
@@ -33,7 +33,10 @@ const require = createRequire(import.meta.url)
 const { startSite } = require(path.join(repo, "edge", "node", "scripts", "test-site.js"))
 const { signPayload, verifyToken } = require(path.join(repo, "edge", "node", "index.js"))
 
+const CAKEJS = JSON.parse(readFileSync(path.join(repo, "agentcake", "data", "cakejs.json"), "utf8")).script
 const HAND_OVER_TIMEOUT_MS = 10000 // cake.js sends every 2 s at most while it holds a token
+const NEXT_BATCH_TIMEOUT_MS = 2 * CAKEJS.batch.interval_max_ms // cake.js waits this long at most between two batches
+const START_UP_TIMEOUT_MS = 60000
 const POLL_MS = 100
 const SPA_ROUTE = "/spa-route"
 const UNAVAILABLE = 503 // protocol: Service Unavailable, one of cake.js's retry statuses
@@ -97,14 +100,14 @@ function watchBatches(context) {
     }
     const status = response ? response.status() : null
     const answer = response ? headers["x-cake-token"] || null : "no answer"
-    batches.push({ at: batches.length, pv: batch.pv, seq: batch.seq, u: batch.u, st: batch.st || null,
+    batches.push({ at: batches.length, pv: batch.pv, seq: batch.seq, why: batch.why, u: batch.u, st: batch.st || null,
       answer: status === UNAVAILABLE ? `HTTP ${status}` : answer })
   })
   context.on("requestfailed", (request) => {
     if (request.method() !== "POST") return
     const batch = batchOf(request.postDataBuffer())
     const why = (request.failure() || {}).errorText || "unknown"
-    if (batch) batches.push({ at: batches.length, pv: batch.pv, seq: batch.seq, u: batch.u, st: batch.st || null, answer: `failed (${why})` })
+    if (batch) batches.push({ at: batches.length, pv: batch.pv, seq: batch.seq, why: batch.why, u: batch.u, st: batch.st || null, answer: `failed (${why})` })
   })
   return batches
 }
@@ -158,14 +161,18 @@ async function run(cake, browserName, site, out) {
   return conclude(cake, browserName, site.name, visit, steps, spa)
 }
 
-// An SPA's route change keeps the page view and its token: the next batch has the new URL, the same page view, no token.
+// An SPA's route change keeps the page view and its token: the next batch has the new URL, the same page view, no
+// token. The route changes once the page's batch "probes" is in, the end of cake.js's start-up: before it comes the
+// frame check, which writes 300 history entries in a Chromium (automation.js). Google Chrome and Edge take them in 0.1 s,
+// but Chrome for Testing 149 took up to 11 s on a Mac, and the page's uploads wait behind them.
 async function spaRouteChange(page, batches, last) {
+  const started = await until(() => batches.find((b) => last.pv && b.pv === last.pv && b.why === "probes"), START_UP_TIMEOUT_MS)
   const before = batches.length
   await page.evaluate((route) => history.pushState({}, "", route), SPA_ROUTE)
   await page.mouse.move(40, 40)
   await page.mouse.click(40, 40)
-  const next = await until(() => batches.find((b) => b.at >= before && (b.u || "").endsWith(SPA_ROUTE)))
-  return { route: SPA_ROUTE, batch_seen: Boolean(next), same_page_view: Boolean(next && last.pv && next.pv === last.pv),
+  const next = await until(() => batches.find((b) => b.at >= before && (b.u || "").endsWith(SPA_ROUTE)), NEXT_BATCH_TIMEOUT_MS)
+  return { route: SPA_ROUTE, started_up: Boolean(started), batch_seen: Boolean(next), same_page_view: Boolean(next && last.pv && next.pv === last.pv),
     token_sent_again: Boolean(next && next.st) }
 }
 
@@ -252,13 +259,13 @@ async function untilTaken(cake, browserName) {
 }
 
 const passes = (r) => r.n1.linked === r.n1.pages_with_a_token && r.replay_answers === 0 && r.reuse_answers === r.reuses_kept &&
-  new Set(r.srv_rows.map((row) => row.id)).size === r.srv_rows.length && r.spa.batch_seen && r.spa.same_page_view && !r.spa.token_sent_again
+  new Set(r.srv_rows.map((row) => row.id)).size === r.srv_rows.length && r.spa.started_up && r.spa.batch_seen && r.spa.same_page_view && !r.spa.token_sent_again
 
 function describe(r) {
   const lines = r.steps.map((s) => `  ${s.step.padEnd(44)} server ${s.served ? String(s.served.status) : "-  "} ` +
     `page sees ${s.token_the_page_sees.padEnd(30)} collect ${(s.answers || []).join(",") || "-"}${s.linked === false ? "  NOT LINKED" : ""}`)
   return [`${r.browser} · ${r.site}: N1 ${r.n1.linked}/${r.n1.pages_with_a_token}, srv rows ${r.srv_rows.length}, reuse ${r.reuse_answers}, ` +
-    `replay ${r.replay_answers}, SPA route: same page view ${r.spa.same_page_view}, token sent again ${r.spa.token_sent_again}`, ...lines].join("\n")
+    `replay ${r.replay_answers}, SPA route: start-up seen ${r.spa.started_up}, same page view ${r.spa.same_page_view}, token sent again ${r.spa.token_sent_again}`, ...lines].join("\n")
 }
 
 async function main() {

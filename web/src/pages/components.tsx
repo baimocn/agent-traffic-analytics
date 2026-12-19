@@ -2,7 +2,7 @@
 // This page is in the visual baseline: any change to a component shows up here first (DESIGN.md §12).
 // Components that draw data show cake's own (/api/overview, /api/register, /api/sessions, /api/web and /api/timezones);
 // the rest show fixed sample props.
-import { Activity, ChevronDown, Copy, Cpu, Download, MoreHorizontal, Play, Plus, Trash2, User, UsersRound } from "lucide-react"
+import { Activity, ChevronDown, Copy, Cpu, Download, MoreHorizontal, Palette, Play, Plus, Trash2, User, UsersRound } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -25,7 +25,7 @@ import { IntentFilter } from "@/components/cake/intent"
 import { FunnelResults, PathFunnel } from "@/components/cake/path-funnel"
 import { OnboardingStep, OrSeparator } from "@/components/cake/onboarding"
 import { ProjectLink } from "@/components/cake/project-link"
-import { CardError, Loaded, PageError, PageLoading } from "@/components/cake/page-state"
+import { CardError, Loaded, PageError, PageLoading, SlowChange, SlowNote } from "@/components/cake/page-state"
 import { DemoShopTag, SessionRow } from "@/components/cake/session-row"
 import { Spotlight, SpotlightEmpty } from "@/components/cake/spotlight"
 import { MiniTimeline, SessionTimeline, spansOf, timeLabel, timelineView } from "@/components/cake/timeline"
@@ -90,8 +90,10 @@ function Overview({ overview: o, registration, sessions, intentCounts, web, zone
       <Block name="Button · size" use={[
           "Use the Large size only in hero sections and the Default size for most other buttons. Use the Small size for buttons inside cards and rows. Every icon-only button has a tooltip that names its action.",
           "A link in a table cell, such as a time in All actions or a path in Paths, uses the Cell size. It has small text and is 32 px tall, so it's easy to tap.",
+          "The buttons in the top bar use the Bar size. On phones and tablets they show only their icons, without a tooltip, and screen readers read their names. The buttons get narrower when there's less room, so the whole bar stays in view.",
         ]}>
         <Button size="lg"><Play aria-hidden />Large</Button><Button>Default</Button><Button size="sm">Small</Button><Button size="xs">Extra small</Button>
+        <Button variant="ghost" size="bar"><Palette aria-hidden /><span className="max-lg:sr-only">Bar</span></Button>
         <Button variant="link" size="cell">0:42</Button>
         {([["icon-lg", "Add"], ["icon", "Copy"], ["icon-sm", "Download"]] as const).map(([size, label]) => (
           <Hint key={size} text={label}>
@@ -109,11 +111,12 @@ function Overview({ overview: o, registration, sessions, intentCounts, web, zone
       </Block>
       <Block name="TurnsBadge · AgentTag" use={[
           "An Agent session is either Agent only or Human + agent. Both badges use the Agent colors. The Human + agent badge has a dot that is half human color and half agent color.",
-          "One tag shows the agent and how certain its name is, in session rows and on the session page. A product that comes in more than one form, such as Muse, shows the form after its name.",
+          "One tag shows the agent and how certain its name is, in session rows and on the session page. A product that comes in more than one form, such as Muse, shows the form after its name. In a row that is too narrow for the tag, its words wrap.",
           "When no name fits, the tag says Unnamed, followed by what the evidence shows: an automated browser, a cloud browser, or a browser extension. An agent from an IP address range that a company publishes for its agents shows the company, such as OpenAI. Unnamed alone means the evidence shows nothing more. Hover over a tag to see why.",
         ]} code="agent_label · agent_category (/api/sessions, /api/session) · judging.en.json names">
         <TurnsBadge turns="agent_only" /><TurnsBadge turns="human_agent" />
         {AGENT_LOOKS.map((agent) => <AgentTag key={agent.label} agent={agent} />)}
+        <div className="flex w-44">{AGENT_LOOKS.filter((agent) => agent.certainty === "verified").map((agent) => <AgentTag key={agent.label} agent={agent} />)}</div>
       </Block>
       <Block name="Badge · variant · DemoShopTag" use={[
           "Tag badges show neutral facts, such as an agent's name or “sample data”. The “Demo shop” tag marks sessions from an earlier demo shop. The other badge variants come from shadcn/ui.",
@@ -347,15 +350,21 @@ function Overview({ overview: o, registration, sessions, intentCounts, web, zone
           </PathFunnel>
         </div>
       </Block>
-      <Block name="PageLoading · PageError · CardError" use={[
+      <Block name="PageLoading · PageError · CardError · SlowNote · SlowChange · StaysInView" use={[
           "Before a page's data is ready, a loading message fades in after a moment. If the data can't load, the page shows the error and a Try again button.",
           "A card that loads its own data, such as Path funnel, shows the error inside the card instead, with Try again under it.",
-        ]} code="Loaded · Loaded inCard">
+          "If an answer takes longer than 10 seconds, the page says so and keeps waiting. Try again cancels the request and sends it again. With earlier data still on the page, SlowNote appears above it.",
+          "While a change, such as a login or a deletion, is on its way, the page doesn't send it again by itself. SlowChange offers Reload page instead. In Settings, and for Log out, StaysInView keeps the note in view below the top bar.",
+        ]} code="Loaded · Loaded inCard · useSlow · useSlowest">
         <div className="grid w-full items-center gap-4 md:grid-cols-2">
           <PageLoading what="sessions" />
           <PageError title="Unable to load sessions" message={UNREACHABLE} onRetry={() => undefined} />
         </div>
         <div className="w-full"><CardError text={`Unable to load ${WORDS.funnel.loading}. ${UNREACHABLE}`} onRetry={nothing} /></div>
+        <div className="grid w-full items-center gap-4 md:grid-cols-2">
+          <PageLoading what="sessions" onRetry={nothing} />
+          <div className="flex flex-col gap-4"><SlowNote text={WORDS.slow.earlier} onRetry={nothing} /><SlowChange /></div>
+        </div>
       </Block>
       <SessionPageBlocks tabbed={tabbed} />
       <GateBlocks registration={registration} />

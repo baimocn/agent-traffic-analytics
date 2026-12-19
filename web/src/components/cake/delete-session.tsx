@@ -6,7 +6,9 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { cleanupLeft, deletionFailure } from "@/data/deletion"
 import type { SessionDeletion } from "@/data/session-types"
 import type { SessionSummary } from "@/data/types"
+import { useSlow } from "@/lib/slow"
 import { WORDS } from "@/lib/words"
+import { SlowChange } from "./page-state"
 
 const W = WORDS.deleteSession
 type Notice = { variant: "destructive" | "warn" | "info"; message: string }
@@ -26,12 +28,15 @@ export function DeleteSession({ sessionTitle, session, onDelete, onDone }: {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const pending = useRef(false)
+  const dialog = useRef<HTMLDivElement>(null)
+  const slow = useSlow(busy)
   useEffect(() => () => { pending.current = false }, [])
 
   const done = () => { setOpen(false); onDone() }
   const remove = async () => {
     if (pending.current) return
     pending.current = true
+    dialog.current?.focus() // else the keyboard leaves it with the pressed button, which is off from now on
     setBusy(true)
     setNotice(null)
     let problem: Notice | null
@@ -55,7 +60,7 @@ export function DeleteSession({ sessionTitle, session, onDelete, onDone }: {
       setNotice(null)
     }}>
       <DialogTrigger asChild><Button variant="destructive" size="sm"><Trash2 aria-hidden />{W.action}</Button></DialogTrigger>
-      <DialogContent showCloseButton={!busy}>
+      <DialogContent ref={dialog} showCloseButton={!busy}>
         <DialogHeader>
           <DialogTitle>{W.title}</DialogTitle>
           <DialogDescription>{W.scope}</DialogDescription>
@@ -65,6 +70,7 @@ export function DeleteSession({ sessionTitle, session, onDelete, onDone }: {
           <span className="text-muted-foreground">{session.when} · {WORDS.sessionId} <span className="font-mono break-all">{session.id}</span></span>
         </div>
         {notice && <Alert variant={notice.variant}><AlertDescription>{notice.message}</AlertDescription></Alert>}
+        {slow && <SlowChange text={WORDS.slow.deletion} />}
         <DialogFooter>
           {notice?.variant === "info" ? <Button variant="outline" onClick={done}>{W.back}</Button> : <>
             <DialogClose asChild><Button variant="outline" disabled={busy}>Cancel</Button></DialogClose>

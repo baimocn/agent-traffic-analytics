@@ -289,6 +289,7 @@
         "Instinct": "botscent names Instinct from page rules; the bare word is too common",
         "Spider": "a common word",
         "Operator": "a common word",
+        "Scout": "a common word",
         "OpenAI": "an operator, not a product",
         "__usage_ai-training": "a robots.txt policy token, never sent as a User-Agent"
       }

@@ -11,8 +11,17 @@
 # read_header's minute is Caddy's own default, as idle's 5 minutes is. Global options apply to every site of a Caddy:
 # this one serves AgentCake's alone.
 #
-# Written from Caddy's documentation (Apache-2.0): global options, the servers option timeouts, and import.
+# AgentCake's sites keep no access log, but Caddy also writes a line about a request that it can't finish answering:
+# while AgentCake restarts, or when a visitor leaves while the page script loads. The line holds the visitor's IP
+# address, in the request and in the error's own words. So the log option leaves out the two loggers that write such
+# lines.
+#
+# Written from Caddy's documentation (Apache-2.0): global options, the log option's exclude, the servers option
+# timeouts, and import.
 {
+	log {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
 	servers {
 		timeouts {
 			read_header 1m

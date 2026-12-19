@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import type { AgentNumbers } from "@/data/types"
 import { ALL } from "@/lib/filters"
+import { useFontsIn } from "@/lib/fonts"
 import { NO_VALUE } from "@/lib/format"
 import { useStyle } from "@/lib/style"
 import { avatarName } from "@/lib/taxonomy"
@@ -109,8 +110,10 @@ export function AgentBars({ agents, metric, intent }: { agents: AgentNumbers[]; 
     .map(({ name, found }) => ({ name, value: found ?? 0, shown: found === null ? NO_VALUE : shown(found) }))
   const config = { value: { label, color: "var(--chart-2)" } } satisfies ChartConfig
   const [frame, setFrame] = useState<HTMLDivElement | null>(null)
-  // drawn again when the style switch changes the font, so the names are measured in the new one
+  // drawn again when the style switch changes the font, or one of the pages' fonts comes in late, so the names are
+  // measured in the new one
   const minimal = useStyle() === "minimal"
+  useFontsIn()
   const room = chartRoom(rows, useWidth(frame), frame)
   return rows.length ? (
     <ChartContainer ref={setFrame} config={config} height={rows.length * AGENT_ROW_PX} className="aspect-auto w-full">

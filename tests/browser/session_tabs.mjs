@@ -341,7 +341,9 @@ async function script(context) {
   const kept = {}
   for (const [name, target] of Object.entries({ one, two, popup })) kept[name] = await storage(target)
   // The scenario ends here, on the pages' clock (cake.js's records carry the same); the check counts what came before.
+  // What comes after it keeps well apart from it: the clocks of two pages differ by a millisecond or two.
   const ended = await one.evaluate(() => performance.timeOrigin + performance.now())
+  await sleep(SYNC_MS)
   // As the browser context closes, each window is hidden and then loses focus. That blur is activity, so the popup
   // takes the browser's new session and sends a session record; on a slow machine it arrives before the browser is
   // gone. Here the popup loses focus after the scenario for certain, and what it sends has time to arrive.

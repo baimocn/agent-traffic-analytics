@@ -1,5 +1,5 @@
 {
-  "_doc": "AgentCake's page script (cake.js). tools/build_js.py puts the 'script' object into agentcake/static/cake.js as CFG, with the data files under 'build' -> 'data' added (privacy.json's rules become CFG.privacy, agent_markers.json's page part CFG.markers); no number or name is written in the script sources. 'build' lists the sources in the order they are put together (paths relative to agentcake/). Units are in the key names; _bytes limits count JSON characters, except keepalive_max_bytes, which counts the bytes on the wire. The upload format is docs/collect-format.md.",
+  "_doc": "AgentCake's page script (cake.js). tools/build_js.py puts the 'script' object into agentcake/static/cake.js as CFG, with the data files under 'build' -> 'data' added (privacy.json's rules become CFG.privacy, agent_markers.json's page part CFG.markers); no number or name is written in the script sources. 'build' lists the sources in the order they are put together (paths relative to agentcake/). Units are in the key names; _bytes limits count JSON characters, except the keepalive ones, which count the bytes on the wire. keepalive_borrow_vendors: navigator.vendor in the engines that give a page back the bytes of an upload it cancels, Blink and Gecko. The upload format is docs/collect-format.md.",
   "build": {
     "out": "static/cake.js",
     "runtime_marker": "cake:runtime",
@@ -42,6 +42,7 @@
       {"file": "static/src/source.js", "wrap": "scoped"},
       {"file": "static/src/navigation.js", "wrap": "scoped"},
       {"file": "static/src/schedule.js", "wrap": "scoped"},
+      {"file": "static/src/parked.js", "wrap": "scoped"},
       {"file": "static/src/transport.js", "wrap": "scoped"},
       {"file": "static/src/edge_token.js", "wrap": "scoped"},
       {"file": "static/src/raw.js", "wrap": "scoped"},
@@ -114,6 +115,9 @@
       "interval_max_ms": 10000,
       "interval_growth": 2,
       "keepalive_max_bytes": 60000,
+      "keepalive_open_bytes": 32768,
+      "keepalive_borrow_ms": 3000,
+      "keepalive_borrow_vendors": ["Google Inc.", ""],
       "compress_min_bytes": 2048,
       "pending_max_bytes": 1048576,
       "max_record_bytes": 4194304,

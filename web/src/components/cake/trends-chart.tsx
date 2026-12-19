@@ -8,13 +8,14 @@
 // month), measured against the plot's width so the labels never touch. "Show as table" lists the numbers.
 import { useEffect, useMemo, useRef, useState } from "react"
 import { TrendingUp } from "lucide-react"
-import { CartesianGrid, Line, LineChart, XAxis, YAxis, usePlotArea } from "recharts"
+import { CartesianGrid, Line, LineChart, XAxis, YAxis, usePlotArea, useYAxisTicks } from "recharts"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { WebAnalytics } from "@/data/types"
 import { axisTicks, endText, type MonthWords } from "@/lib/axis-ticks"
+import { useFontsIn } from "@/lib/fonts"
 import { NO_VALUE, integer } from "@/lib/format"
 import { useStyle } from "@/lib/style"
 import { WORDS } from "@/lib/words"
@@ -34,13 +35,19 @@ const DOT_RADIUS = 4
 const LABEL_GAP_PX = 8
 /** The room at the chart's right end, in px, beyond what the last label needs. */
 const END_PX = 8
+/** The y-axis's least width, in px, and its room beside its widest label: the 6 + 2 px recharts leaves between a label and
+ *  the plot, and 2 for the fractions of a pixel a canvas measures in. A label wider than its axis is cut off. */
+const AXIS_PX = 46
+const AXIS_SLACK_PX = 10
 /** The month names the time axis writes months with, from the API's own words (api.en.json, vite.config.ts). */
 const MONTHS: MonthWords = import.meta.env.VITE_MONTHS
 
-/** Tells the chart how wide its plot is (recharts' plot area, the y-axis left out), again whenever it changes. */
-function PlotWidth({ onWidth }: { onWidth: (width: number) => void }) {
-  const width = usePlotArea()?.width
-  useEffect(() => { if (width) onWidth(width) }, [width, onWidth])
+/** Tells the chart how wide its plot is (recharts' plot area, the y-axis left out) and how wide the y-axis's widest label
+ *  (recharts picks its values), again whenever either changes. */
+function Widths({ label, onPlot, onLabel }: { label: (value: number) => number; onPlot: (width: number) => void; onLabel: (width: number) => void }) {
+  const plot = usePlotArea()?.width, widest = Math.ceil(Math.max(0, ...(useYAxisTicks() ?? []).map((tick) => label(tick.value))))
+  useEffect(() => { if (plot) onPlot(plot) }, [plot, onPlot])
+  useEffect(() => { onLabel(widest) }, [widest, onLabel])
   return null
 }
 
@@ -51,29 +58,26 @@ export function TrendsChart({ trends, timeZone }: { trends: WebAnalytics["trends
   const { value, shown, unit, whole } = METRICS[metric]
   const rows = trends.points.map((p) => ({ label: p.label, human: value(p.human), agent: value(p.agent) }))
   const chart = useRef<HTMLDivElement>(null)
-  const [plotWidth, setPlotWidth] = useState(0)
+  const [plotWidth, setPlotWidth] = useState(0), [labelWidth, setLabelWidth] = useState(0)
   const [measure, setMeasure] = useState<((text: string) => number) | null>(null)
-  const style = useStyle()
-  // the labels' widths in the axis's own font (a canvas measures text as the SVG draws it), again once the fonts are in,
-  // and again in the other style's font when the style switch changes it
+  const style = useStyle(), fontsIn = useFontsIn()
+  const sessions = trends.points.some((p) => p.human.sessions + p.agent.sessions > 0)
+  const drawn = sessions && rows.some((row) => row.human !== null || row.agent !== null)
+  // the labels' widths in the axis's own font (a canvas measures text as the SVG draws it), once there is a chart (a
+  // range can have none to draw), again when one of the pages' fonts comes in after the first paint, and in the other
+  // style's font when the style switch changes it
   useEffect(() => {
     const pen = document.createElement("canvas").getContext("2d")
     if (!chart.current || !pen) return
     const look = getComputedStyle(chart.current)
-    const ready = () => {
-      pen.font = `${look.fontStyle} ${look.fontWeight} ${look.fontSize} ${look.fontFamily}`
-      setMeasure(() => (text: string) => pen.measureText(text).width)
-    }
-    ready()
-    void document.fonts?.ready.then(ready)
-  }, [style])
+    pen.font = `${look.fontStyle} ${look.fontWeight} ${look.fontSize} ${look.fontFamily}`
+    setMeasure(() => (text: string) => pen.measureText(text).width)
+  }, [style, fontsIn, drawn])
   const ticks = useMemo(() => (measure && plotWidth ? axisTicks(trends.points, trends.every, plotWidth, measure, LABEL_GAP_PX, MONTHS) : []),
     [trends, plotWidth, measure])
   const tickText = new Map(ticks.map((tick) => [tick.label, tick.text]))
   const last = measure && endText(trends.points, trends.every, MONTHS)
   const end = Math.max(END_PX, last ? Math.ceil(measure(last) / 2) : 0)
-  const sessions = trends.points.some((p) => p.human.sessions + p.agent.sessions > 0)
-  const drawn = sessions && rows.some((row) => row.human !== null || row.agent !== null)
   const alone = (who: Who) => rows.map((row, i) => row[who] !== null && rows[i - 1]?.[who] == null && rows[i + 1]?.[who] == null)
   const dot = (who: Who) => {
     const single = alone(who)
@@ -96,8 +100,8 @@ export function TrendsChart({ trends, timeZone }: { trends: WebAnalytics["trends
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} ticks={ticks.map((tick) => tick.label)} interval={0}
                 tickFormatter={(label: string) => tickText.get(label) ?? label} />
-              <PlotWidth onWidth={setPlotWidth} />
-              <YAxis width={46} tickLine={false} axisLine={false} unit={unit} allowDecimals={!whole} tickFormatter={whole ? integer : undefined} />
+              <Widths label={(v) => measure?.(whole ? integer(v) : `${v}${unit ?? ""}`) ?? 0} onPlot={setPlotWidth} onLabel={setLabelWidth} />
+              <YAxis width={Math.max(AXIS_PX, labelWidth + AXIS_SLACK_PX)} tickLine={false} axisLine={false} unit={unit} allowDecimals={!whole} tickFormatter={whole ? integer : undefined} />
               <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => (
                 <><Swatch kind={SWATCH[name as Who]} /><TooltipValue label={config[name as Who].label} shown={cell(typeof v === "number" ? v : null)} /></>
               )} />} />

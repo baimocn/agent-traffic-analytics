@@ -10,7 +10,7 @@
 // /api/settings and GET /api/register (and GET /api/login at a web address); each change is saved at once with POST
 // /api/settings, which answers the new state; "Delete all data" posts /api/delete after its Dialog; Change password
 // posts /api/password.
-import { useEffect, useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { Code, Database, Fingerprint, Globe, HardDrive, Plug, Server, ShieldCheck, Store, Trash2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -24,14 +24,15 @@ import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { AccountCard, type AccountOutcome } from "@/components/cake/account-card"
 import { BudgetWarning, Columns, CopyBlock, DocumentLink, PageHeader, SettingRow, Status, StorageUse } from "@/components/cake/bits"
-import { Loaded } from "@/components/cake/page-state"
+import { Loaded, SlowChange, StaysInView } from "@/components/cake/page-state"
 import { LAYERS } from "@/components/cake/reasons"
 import { TimezonePicker, type ZoneChoice } from "@/components/cake/timezone-picker"
-import { api, asApiError, useApi } from "@/data/api"
+import { api, asApiError, useApi, usePoll } from "@/data/api"
 import { cleanupLeft, deletionFailure } from "@/data/deletion"
 import type { Connection, LayerId, LoginState, Registration, Settings, SettingsUpdate } from "@/data/types"
 import { NO_VALUE, PERCENT, bytes, integer, mbToBytes, percent } from "@/lib/format"
 import { PRODUCT_NAME } from "@/lib/product"
+import { onceSaved, useSlow, useSlowest } from "@/lib/slow"
 import { sessionCount } from "@/lib/counts"
 import { WORDS } from "@/lib/words"
 import { useLoginView } from "@/pages/login"
@@ -95,21 +96,49 @@ function readable(selectors: string) {
   }
 }
 
-function SettingsForm({ initial, registration, zones, login }: { initial: Settings; registration: Registration; zones: ZoneChoice[]; login: LoginState | null }) {
+type Key = keyof SettingsUpdate
+/** A change on its way: the settings it changes, and those its answer leaves as the form shows them. */
+type Change = { keys: Key[]; leaves: Set<Key> }
+/** What changes while the page is open: where visits come from, and when the last one came. */
+const arrivals = ({ sources, last_seen, server_half }: Settings) => ({ sources, last_seen, server_half })
+
+/** The settings as the form shows them, and how it changes them: each change is sent at once, also while others are on
+ *  their way. An answer says how all the settings were when the server gave it, which can be before another change was
+ *  made. So it leaves what those others change to their own answers, and what it changes itself as soon as a later
+ *  change of that was answered. */
+function useSettings(initial: Settings) {
   const [s, setS] = useState(initial)
   const [error, setError] = useState<string | null>(null)
+  const [sending, setSending] = useState<Change[]>([])
+  const { slow, timed } = useSlowest()
+  const save = (update: SettingsUpdate) => {
+    const keys = Object.keys(update) as Key[]
+    const earlier = sending // still on their way
+    const mine: Change = { keys, leaves: new Set(earlier.flatMap((one) => one.keys).filter((key) => !keys.includes(key))) }
+    earlier.forEach((one) => keys.filter((key) => !one.keys.includes(key)).forEach((key) => one.leaves.add(key)))
+    setSending((all) => [...all, mine])
+    setError(null)
+    return timed(api.saveSettings(update)).then((saved) => {
+      earlier.forEach((one) => keys.forEach((key) => one.leaves.add(key)))
+      setS((was) => ({ ...saved, ...Object.fromEntries([...mine.leaves].map((key) => [key, was[key]])) }))
+      return saved
+    }, (e: unknown) => { setError(asApiError(e).message); return null })
+      .finally(() => setSending((all) => all.filter((one) => one !== mine)))
+  }
+  // the rest of the form stays as it is
+  usePoll((signal) => api.settings(signal), (now) => setS((was) => ({ ...was, ...arrivals(now) })), initial.refresh_ms)
+  /** After a deletion: what is left, too. */
+  const readLeft = () => {
+    api.settings().then((now) => setS((was) => ({ ...was, ...arrivals(now), database: now.database, storage: now.storage })), () => undefined)
+  }
+  return { s, error, slow, save, readLeft, saving: (key: Key) => sending.some((one) => one.keys.includes(key)) }
+}
+
+function SettingsForm({ initial, registration, zones, login }: { initial: Settings; registration: Registration; zones: ZoneChoice[]; login: LoginState | null }) {
+  const { s, error, slow, save, readLeft, saving } = useSettings(initial)
   const [domain, setDomain] = useState(initial.site_domain)
   const setProjectDomain = useSetProjectDomain()
   const [hidden, setHidden] = useState(initial.hide_selectors)
-  const save = (update: SettingsUpdate) =>
-    api.saveSettings(update).then((saved) => { setS(saved); setError(null); return saved }, (e: unknown) => { setError(asApiError(e).message); return null })
-  // while the page is open, where visits come from is asked again; the rest of the form stays as it is.
-  useEffect(() => {
-    const timer = setInterval(() => {
-      api.settings().then((now) => setS((was) => ({ ...was, sources: now.sources, last_seen: now.last_seen, server_half: now.server_half })), () => undefined)
-    }, initial.refresh_ms)
-    return () => clearInterval(timer)
-  }, [initial.refresh_ms])
   const budget = mbToBytes(s.budget_mb), used = s.storage.used_bytes, warn = s.storage.warn_at_pct
   const where = s.route === "server" ? "this server" : "this computer"
   const lastSeen = (when: string | null) => <span className="text-xs text-muted-foreground">{when ? `Last received: ${when}` : "No data yet"}</span>
@@ -124,9 +153,9 @@ function SettingsForm({ initial, registration, zones, login }: { initial: Settin
       <CardHeader><CardTitle icon={Globe}>Your website</CardTitle></CardHeader>
       <CardContent className="flex flex-col gap-3">
         <Label htmlFor="site-domain">Your website's domain</Label>
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void save({ site_domain: domain }).then((saved) => { if (saved) { setDomain(saved.site_domain); setProjectDomain(saved.site_domain) } }) }}>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void save({ site_domain: domain }).then((saved) => { if (saved) { setDomain(onceSaved(domain, saved.site_domain)); setProjectDomain(saved.site_domain) } }) }}>
           <Input id="site-domain" value={domain} placeholder="shop.example.com" onChange={(e) => setDomain(e.target.value)} aria-describedby="site-domain-about" />
-          <Button type="submit" variant="outline" disabled={domain === s.site_domain}>Save</Button>
+          <Button type="submit" variant="outline" disabled={saving("site_domain") || domain === s.site_domain}>Save</Button>
         </form>
         <p id="site-domain-about" className="text-xs text-muted-foreground">Visits from other domains are stored but not included in dashboard metrics.</p>
         <SettingRow title="Site key" desc="The public site key is included in each page's source code and sent with every visit." control={<code className="font-mono text-sm">{s.site_key ?? NO_VALUE}</code>} />
@@ -142,6 +171,7 @@ function SettingsForm({ initial, registration, zones, login }: { initial: Settin
   return (
     <>
       {error && <Alert variant="destructive"><AlertDescription>{`Your change couldn't be saved. ${error}`}</AlertDescription></Alert>}
+      {slow && <StaysInView><SlowChange /></StaysInView>}
       <Columns ratio="1-1" equalHeight>
         {login ? <div className="flex flex-col gap-5">{website}<YourAccount login={login} /></div> : website}
         <div className="flex flex-col gap-5">
@@ -152,9 +182,9 @@ function SettingsForm({ initial, registration, zones, login }: { initial: Settin
               desc="Detects some automation tools and browser extensions by monitoring how they find elements on your page. This modifies functions that your page calls."
               control={<Switch checked={s.hook_dom} onCheckedChange={(on) => void save({ hook_dom: on })} aria-label="Extra automation detection" />} />
             <Label htmlFor="hide">Mask elements</Label>
-            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (selectorsOk) void save({ hide_selectors: hidden.trim() }).then((saved) => saved && setHidden(saved.hide_selectors)) }}>
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (selectorsOk) void save({ hide_selectors: hidden.trim() }).then((saved) => saved && setHidden(onceSaved(hidden, saved.hide_selectors))) }}>
               <Input id="hide" value={hidden} placeholder=".account-email, #address" onChange={(e) => setHidden(e.target.value)} aria-invalid={!selectorsOk || undefined} aria-describedby="hide-about" />
-              <Button type="submit" variant="outline" disabled={!selectorsOk || hidden.trim() === s.hide_selectors}>Save</Button>
+              <Button type="submit" variant="outline" disabled={saving("hide_selectors") || !selectorsOk || hidden.trim() === s.hide_selectors}>Save</Button>
             </form>
             <p id="hide-about" className={selectorsOk ? "text-xs text-muted-foreground" : "text-xs text-destructive"}>
               {selectorsOk
@@ -163,7 +193,7 @@ function SettingsForm({ initial, registration, zones, login }: { initial: Settin
             </p>
           </CardContent>
         </Card>
-        <ShopCard s={s} save={save} />
+        <ShopCard s={s} save={save} saving={SHOP_KEYS.some(saving)} />
         </div>
       </Columns>
       <Columns ratio="1-1" equalHeight>
@@ -230,8 +260,8 @@ function SettingsForm({ initial, registration, zones, login }: { initial: Settin
           <Card className="flex-1">
             <CardHeader><CardTitle icon={Database}>Your data</CardTitle></CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <p className="text-sm text-muted-foreground">{`${s.database.path} · ${bytes(used)} · ${sessionCount(s.database.sessions)}`}</p>
-              <DeleteEverything sessions={s.database.sessions} where={where} onDeleted={() => api.settings().then(setS, () => undefined)} />
+              <p className="text-sm wrap-anywhere text-muted-foreground">{`${s.database.path} · ${bytes(used)} · ${sessionCount(s.database.sessions)}`}</p>
+              <DeleteEverything sessions={s.database.sessions} where={where} onDeleted={readLeft} />
             </CardContent>
           </Card>
         </div>
@@ -246,13 +276,17 @@ const shopPaths = (s: Settings) => Object.fromEntries(SHOP_KEYS.map((key) => [ke
 
 /** The shop's pages by parts of their path (the settings shop_*_paths), which Likely intent reads. One Save sends the
  *  paths that changed; a refusal shows above the cards, as every setting's does. */
-function ShopCard({ s, save }: { s: Settings; save: (update: SettingsUpdate) => Promise<Settings | null> }) {
+function ShopCard({ s, save, saving }: { s: Settings; save: (update: SettingsUpdate) => Promise<Settings | null>; saving: boolean }) {
   const saved = shopPaths(s)
   const [paths, setPaths] = useState(saved)
   const changed = SHOP_KEYS.filter((key) => paths[key].trim() !== saved[key])
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    void save(Object.fromEntries(changed.map((key) => [key, paths[key].trim()]))).then((now) => now && setPaths(shopPaths(now)))
+    void save(Object.fromEntries(changed.map((key) => [key, paths[key].trim()]))).then((now) => now && setPaths((typed) => {
+      const kept = shopPaths(now)
+      SHOP_KEYS.forEach((key) => { kept[key] = onceSaved(paths[key], kept[key])(typed[key]) })
+      return kept
+    }))
   }
   return (
     <Card className="flex-1">
@@ -267,7 +301,7 @@ function ShopCard({ s, save }: { s: Settings; save: (update: SettingsUpdate) => 
                 onChange={(e) => setPaths({ ...paths, [key]: e.target.value })} />
             </div>
           ))}
-          <div><Button type="submit" variant="outline" disabled={changed.length === 0}>Save</Button></div>
+          <div><Button type="submit" variant="outline" disabled={saving || changed.length === 0}>Save</Button></div>
         </form>
         <p id="shop-parts" className="text-xs text-muted-foreground">{WORDS.shop.parts}</p>
       </CardContent>
@@ -294,13 +328,17 @@ function RegistrationCard({ registration: r }: { registration: Registration }) {
   )
 }
 
-/** "Delete all data": a Dialog first, then every session and its replay goes (POST /api/delete). */
+/** "Delete all data": a Dialog first, then every session and its replay goes (POST /api/delete). The Dialog stays until
+ *  the answer: the deletion can't be taken back, and only its answer says whether something is left to clean up. */
 function DeleteEverything({ sessions, where, onDeleted }: { sessions: number; where: string; onDeleted: () => void }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [left, setLeft] = useState(false) // every session is gone, but a backup or the log is left: Delete runs it again
+  const slow = useSlow(busy)
+  const dialog = useRef<HTMLDivElement>(null)
   const remove = () => {
+    dialog.current?.focus() // else the keyboard leaves it with the pressed button, which is off from now on
     setBusy(true)
     setFailed(null)
     setLeft(false)
@@ -311,18 +349,19 @@ function DeleteEverything({ sessions, where, onDeleted }: { sessions: number; wh
     }, (e: unknown) => setFailed(deletionFailure(e, WORDS.deleteSession.retry))).finally(() => setBusy(false))
   }
   return (
-    <Dialog open={open} onOpenChange={(next) => { setOpen(next); setFailed(null); setLeft(false) }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!busy) { setOpen(next); setFailed(null); setLeft(false) } }}>
       <DialogTrigger asChild><Button variant="destructive" size="sm" className="self-start"><Trash2 aria-hidden />Delete all data</Button></DialogTrigger>
-      <DialogContent>
+      <DialogContent ref={dialog} showCloseButton={!busy}>
         <DialogHeader>
           <DialogTitle>Delete all sessions</DialogTitle>
           <DialogDescription>{`This deletes every session and its replay from ${where}, including the ${sessionCount(sessions)} in your session lists. You can't undo this action.`}</DialogDescription>
         </DialogHeader>
         {failed && <Alert variant="destructive"><AlertDescription>{`Not all data could be deleted. ${failed}`}</AlertDescription></Alert>}
         {left && <Alert variant="warn"><AlertDescription>{WORDS.deleteAll.cleanup}</AlertDescription></Alert>}
+        {slow && <SlowChange text={WORDS.slow.deletion} />}
         <DialogFooter>
-          <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-          <Button variant="destructive" onClick={remove} disabled={busy}>Delete</Button>
+          <DialogClose asChild><Button variant="outline" disabled={busy}>Cancel</Button></DialogClose>
+          <Button variant="destructive" onClick={remove} disabled={busy}>{busy ? WORDS.deleteAll.pending : "Delete"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

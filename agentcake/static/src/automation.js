@@ -111,11 +111,38 @@ function probeRound() {
 }
 
 // ---------------------------------------------------------------- 2. history writes in a hidden frame
+// How V8 writes a built-in function's source and the stack of an error. JavaScriptCore and SpiderMonkey put line breaks
+// in the first, and write each frame of the second as name@place.
+var V8_BUILT_IN = 'function eval() { [native code] }'
+var V8_STACK = /^Error\n    at /
+
+// Whether the browser runs V8, as of the browser engines only Blink does. Two signs must agree, so that another engine
+// that takes one of them up one day isn't taken for V8: how it writes a built-in function's source, and that it asks
+// Error.prepareStackTrace for an error's stack or writes the stack as V8 does. (realm is a new frame's window, where no
+// script of the page has been. But a script that the browser's driver puts into every frame may have locked
+// Error.prepareStackTrace there.) False when it can't be told.
+function runsV8(realm) {
+  var asked = false
+  try {
+    Reflect.set(realm.Error, 'prepareStackTrace', function () {
+      asked = true
+    })
+    var stack = new realm.Error().stack
+    return (asked || V8_STACK.test(stack)) && realm.eval.toString() === V8_BUILT_IN
+  } catch (e) {
+    return false
+  }
+}
+
 // A burst of history writes makes Chrome's browser process queue them, and any synchronous call into it meanwhile
 // (navigator.plugins, Notification.permission, the site's own document.cookie) waits, ~0.1 s for 300 at once. So
 // the writes go in short bursts (CFG.env.frame_burst_writes every frame_burst_gap_ms), still well inside Chrome's
 // counting window, and cake_main.js runs this once per tab session, when idle. The frame is marked, so raw.js does not
 // report it and rrweb records only an empty placeholder for it; calls done(record) when finished.
+//
+// Only Blink gets the writes, as the protection is its own. WebKit counts the writes of a page and of its frames
+// together and refuses more than 100 in 10 s: these would use up the site's own, and its router's next
+// history.pushState would throw. The engine is asked, not the user agent: on an iPhone, Chrome runs WebKit too.
 function frameChecks(done) {
   var frame = document.createElement('iframe')
   frame.setAttribute(CFG.env.probe_attr, '')
@@ -131,6 +158,10 @@ function frameChecks(done) {
     record.iframeSharesRealm = frame.contentWindow.Navigator === window.Navigator
   } catch (e) {
     record.error = String(e)
+    finish()
+    return
+  }
+  if (!runsV8(frame.contentWindow)) {
     finish()
     return
   }
