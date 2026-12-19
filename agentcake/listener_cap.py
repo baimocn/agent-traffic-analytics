@@ -76,12 +76,7 @@ HEAD_CHARSET = "latin-1"  # protocol: an answer's head is bytes, ISO-8859-1 at m
 class Bounded:
     """For a socketserver.ThreadingMixIn listener, before it among the bases: at most max_connections connections
     answered at once (each in its thread), any further one refused with 503 on the listener's loop and closed in
-    stages (the module docstring). Only the listener's loop touches _closing, but for server_close once it has ended.
-    Its listen backlog is the system's most (socket.SOMAXCONN; socketserver's is 5): a burst's connections wait there
-    for the loop to take them, where a full backlog drops them unanswered and their clients try again a second or more
-    later (nginx listens with 511, gunicorn and uvicorn with 2048)."""
-
-    request_queue_size = socket.SOMAXCONN
+    stages (the module docstring). Only the listener's loop touches _closing, but for server_close once it has ended."""
 
     def __init__(self, *args, **kwargs):
         self._places, self._held, self._said_at = threading.Lock(), 0, None

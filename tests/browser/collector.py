@@ -22,7 +22,7 @@ import re
 import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -131,7 +131,7 @@ class Collector:
 
 def serve(out_dir, port=0, runtime=None):
     """Starts the collector in a background thread; returns the server (server.server_address[1] is the port)."""
-    server = ThreadingHTTPServer(("127.0.0.1", port), Collector(out_dir, runtime).handler())
+    server = site_server.Server(("127.0.0.1", port), Collector(out_dir, runtime).handler())
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": SHUTDOWN_POLL_S}, daemon=True).start()
     return server
 

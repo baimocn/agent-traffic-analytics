@@ -21,8 +21,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PasswordInput } from "@/components/ui/password-input"
 import { ACCOUNT_CONSENT_VERSION, ACCOUNT_WORDS, CONSENT_VERSION, REGISTER_WORDS, emailOk, registrationBody, type RegistrationFields, type RegistrationRules } from "@/lib/registration"
+import { useSlow } from "@/lib/slow"
 import { WORDS } from "@/lib/words"
 import { Crumb } from "./crumb"
+import { SlowChange } from "./page-state"
 
 /** How the last press of the button went; refused and later are the account's sign-up's (account only). */
 export type RegisterOutcome =
@@ -58,7 +60,7 @@ export function RegisterCard({ rules, outcome, onRegister, onContinue, initial, 
   const [showSent, setShowSent] = useState(false)
   const body = registrationBody(fields, account ? ACCOUNT_CONSENT_VERSION : CONSENT_VERSION)
   const valid = emailOk(fields.email, rules) && (!account || password !== "")
-  const sending = outcome.state === "sending", notSent = outcome.state === "not_sent"
+  const sending = outcome.state === "sending", notSent = outcome.state === "not_sent", slow = useSlow(sending)
   const set = (change: Partial<RegistrationFields>) => setFields((f) => ({ ...f, ...change }))
   useEffect(() => {
     if (focus && (outcome.state === "refused" || outcome.state === "later")) secret.current?.focus()
@@ -135,6 +137,7 @@ export function RegisterCard({ rules, outcome, onRegister, onContinue, initial, 
                 {account ? `${ACCOUNT_WORDS.accountSetUp} ${outcome.message} ${W.notSentNext}` : `${outcome.message} ${W.notSentNext}`}
               </AlertDescription></Alert>
             )}
+            {slow && <SlowChange />}
             <div className="flex flex-wrap items-center gap-3">
               {notSent
                 ? <Button type="button" onClick={onContinue}>{W.continue}<ArrowRight aria-hidden /></Button>

@@ -30,6 +30,10 @@ const buttonVariants = cva(
         cell: "h-8 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-11 gap-2 px-5 text-base has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        // the top bar's items: default's. Below lg only their icons show, 48 px wide (46 in Minimal, whose frame is
+        // thinner, and 40 for its pages: app-shell.tsx), and each narrows as far as a square when the bar has less
+        // room, so that a 320 px phone shows all
+        bar: "h-9 gap-1.5 px-3.5 max-lg:w-12 max-lg:min-w-9 max-lg:shrink max-lg:px-0 minimal:max-lg:w-11.5",
         icon: "size-9",
         "icon-xs":
           "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",

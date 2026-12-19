@@ -8,7 +8,8 @@ audit), as the unix job's does. The pages' own tests (npm test) open that browse
 CAKE_CHROME or else chromium-1228 from Playwright's cache, which GitHub's machine does not have, and a test file whose
 browser does not start keeps its server open, so npm test waited until the job's time ran out (the first run with
 this job, 12/6): the visual comparison and the pages' tests run only once the browser is unpacked. No other step names
-a browser.
+a browser, but for the one that installs Playwright's WebKit before the pages' tests: those in Safari's engine would be
+skipped without it.
 
 Run with the tests' command in CONTRIBUTING.md, "Tests and checks", from the repository root.
 """
@@ -32,6 +33,8 @@ BROWSER = ("${{ runner.temp }}/" + CFT_BUILD +
            "/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")
 NAME = "    name: macos-26, the local pages"  # a list of failures tells the machines apart by it
 BROWSER_COMMANDS = ("npm run visual", "npm test")  # the commands that open a browser (web/scripts/shots.mjs launch())
+WEBKIT_STEP = ["      - name: WebKit, for the tests in Safari's engine", f"        {AFTER_NODE}",
+               "        working-directory: web", "        run: npx --no-install playwright-core install webkit"]
 # Each of CONTRIBUTING.md's commands for the local pages, in its order, with the step name a list of failures shows
 STEP_NAMES = {"npm ci --ignore-scripts": "The local pages' packages", "npm run check:ui": "The interface's rules",
               "npm run build": "The local pages, built", "npm run visual": "The pages against their baselines",
@@ -106,7 +109,7 @@ class PagesJob(unittest.TestCase):
     def test_it_runs_contributings_commands_for_the_local_pages_each_in_a_step_of_its_own(self):
         """In CONTRIBUTING.md's order, each in web/ after the Node, so one failing does not skip the others; npm ci
         with the release's switches; the visual comparison and the pages' tests, which open a browser, run once the one
-        downloaded is unpacked and name it, and no other step names one."""
+        downloaded is unpacked and name it, and no other step names one. WebKit is there before the pages' tests."""
         commands = page_commands()
         self.assertEqual(commands, list(STEP_NAMES))
         expected = []
@@ -116,7 +119,8 @@ class PagesJob(unittest.TestCase):
             if command in BROWSER_COMMANDS:
                 step += ["        env:", f"          CAKE_CHROME: {BROWSER}"]
             expected.append(step + [f"        run: {release_install() if command.startswith('npm ci') else command}"])
-        self.assertEqual(steps(self.pages)[4:], expected)
+        self.assertEqual(commands[-1], "npm test")
+        self.assertEqual(steps(self.pages)[4:], [*expected[:-1], WEBKIT_STEP, expected[-1]])
 
     def test_no_other_job_draws_or_compares_the_pages(self):
         start = self.jobs.index("  pages:")  # the other jobs' lines, by place: a copy of a pages line is still there

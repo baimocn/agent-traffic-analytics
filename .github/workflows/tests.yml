@@ -8,10 +8,12 @@
 # and every command reports its own failures, and a test that hangs ends its job after an hour, not after GitHub's six.
 #
 # unix: Linux and macOS run CONTRIBUTING.md's commands as they are written there, so the tests get a new scratch
-# CAKE_HOME (AgentCake's data folder) from mktemp. The browser tests run there: Node is the release's, web/'s packages
-# are installed and the local pages built as the release does it (release.json's web commands: no package runs an
-# install script), esbuild for cake.js's test is installed the same way, and the browser is the Google Chrome the
-# machine has installed (CAKE_CHROME). The Chrome must start before the tests run, so that no browser test is skipped.
+# CAKE_HOME (AgentCake's data folder) from mktemp.
+#
+# The browser tests run there and on Windows: Node is the release's, web/'s packages are installed and the local pages
+# built as the release does it (release.json's web commands: no package runs an install script), esbuild for cake.js's
+# test is installed the same way, and the browser is the Google Chrome the machine has installed (CAKE_CHROME). The
+# Chrome must start before the tests run, so that no browser test is skipped.
 #
 # windows: Python keeps Windows' own defaults (no UTF-8 mode), as on the computers AgentCake is installed on, and the
 # tests turn its default-encoding warnings into errors (PEP 597): there, a file opened without an encoding is read and
@@ -21,7 +23,7 @@
 # name runner.temp. TEMP and TMP, where Python's tempfile puts every other scratch folder of the tests, name that
 # folder too: it is on the disk the checkout is on, and on the system disk, where they point by default, writing
 # stalled now and then for minutes (every test that wrote files ran 10 to 100 times as long, and a serve starting did
-# not answer in time). The browser tests skip there, as web/node_modules is not installed.
+# not answer in time).
 #
 # pages: CONTRIBUTING.md's commands for a change to the local pages, each a step of its own in web/, on macOS 26, where
 # the visual baselines match pixel for pixel when they are drawn with the browser the maintainers draw them with:
@@ -29,14 +31,29 @@
 # Chrome for Testing storage and checked against its SHA-256 before it is unpacked. The pages' own tests (npm test)
 # open it too: without it they would find no browser. Both run only once it is unpacked: a test file whose browser does
 # not start keeps its server open, and npm test would wait until the job's time ran out. A new browser for the
-# baselines changes the version and the hash here, with the baselines it draws.
+# baselines changes the version and the hash here, with the baselines it draws. The tests that look at the pages in
+# WebKit, Safari's engine, would be skipped without it: it is the build the browsers job installs.
+#
+# browsers: the dashboard at a web address in Chromium, Firefox and WebKit, at a desktop's size and as iPhones and
+# Android phones show it, on Linux, macOS and Windows, whatever happens to its fonts and however long its server takes
+# (tests/browser/dashboard_matrix.py; unix and windows run the same in one browser). The browsers are the builds web/'s
+# locked playwright-core names, which it downloads from Playwright's own storage, over HTTPS and without a hash to check
+# them against: Playwright publishes none. On Linux and Windows it installs the system packages they need too. One step
+# prints the rows as JSON. The last opens websites with AgentCake's page script on them in the same browsers
+# (tests/browser/test_own_site.py): no other job opens them in WebKit, the engine of Safari and of every browser on an
+# iPhone.
+#
+# android: the same in Chrome on Android 16: the Android emulator on a Linux machine, which lets it use its
+# virtualization. The emulator and the phone's image, with the Chrome it comes with, are Google's: the machine's own
+# sdkmanager downloads them from Google's Android repository.
 #
 # Not run here: the release build (release.yml builds it on Linux). .gitattributes checks text files out with LF line
 # endings, so the tests read the same bytes on every system.
 #
 # Nothing here reads a secret or keeps a credential: the token can only read, and the checkout does not store it. The
-# tests reach no other computer; only the setup downloads the pinned actions, Python, Node, web/'s locked packages and
-# the baselines' browser, checked by its hash.
+# tests reach no other computer (the android job's phone does what any Android phone does when it starts); only the
+# setup downloads the pinned actions, Python, Node, web/'s locked packages, the baselines' browser, checked by its hash,
+# Playwright's browsers and the android job's phone.
 #
 # Actions are pinned by commit, as release.yml pins them; the version is in the comment.
 name: tests
@@ -123,6 +140,8 @@ jobs:
           - {os: windows-2025, architecture: x64, python: "3.11"}
           - {os: windows-2025, architecture: x64, python: "3.14"}
           - {os: windows-11-arm, architecture: arm64, python: "3.14"}
+    env:
+      CAKE_CHROME: C:\Program Files\Google\Chrome\Application\chrome.exe
     steps:
       - name: Git's default branch, named before the checkout's git init
         run: git config --global init.defaultBranch main
@@ -134,6 +153,26 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           architecture: ${{ matrix.architecture }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: node
+        with:
+          node-version: "24.22.1"
+      # What the browser tests need. Each step runs even when the one before it failed, but never without the Node.
+      - name: The local pages' packages
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: web
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+      - name: The local pages, built
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: web
+        run: npm run build
+      - name: esbuild, for cake.js
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: tools/releasing
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+      - name: A Chromium that starts
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        run: node tests/browser/chromium.mjs
       # Each command runs even when the one before it failed, but never with another Python than the machine's.
       - name: Python and machine
         if: ${{ !cancelled() && steps.python.outcome == 'success' }}
@@ -196,9 +235,109 @@ jobs:
         env:
           CAKE_CHROME: ${{ runner.temp }}/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing
         run: npm run visual
+      - name: WebKit, for the tests in Safari's engine
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: web
+        run: npx --no-install playwright-core install webkit
       - name: The local pages' tests
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         working-directory: web
         env:
           CAKE_CHROME: ${{ runner.temp }}/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing
         run: npm test
+  browsers:
+    name: ${{ matrix.os }}, the dashboard in every browser
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-2025]
+    steps:
+      - name: Git's default branch, named before the checkout's git init
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: node
+        with:
+          node-version: "24.22.1"
+      - name: The local pages' packages
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: web
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+      - name: The local pages, built
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: web
+        run: npm run build
+      - name: Chromium, Firefox and WebKit
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        id: browsers
+        working-directory: web
+        run: npx --no-install playwright-core install --with-deps chromium firefox webkit
+      - name: The dashboard, in every scenario
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: python -I tests/browser/dashboard_matrix.py --start agentcake/__main__.py --json dashboard-matrix.json
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+      - name: Its rows
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: cat dashboard-matrix.json
+      - name: A website with the page script on it
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: python -I -X warn_default_encoding -W default -W error::EncodingWarning -m unittest discover -s tests -p test_own_site.py -v
+        env:
+          CAKE_HOME: ${{ runner.temp }}/cake-home
+          CAKE_SITE_BROWSERS: chromium,webkit,firefox
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+  android:
+    name: ubuntu-latest, the dashboard in Chrome on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Git's default branch, named before the checkout's git init
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: node
+        with:
+          node-version: "24.22.1"
+      - name: The local pages' packages
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: web
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+      - name: The local pages, built
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: web
+        run: npm run build
+      - name: An Android phone
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        id: phone
+        env:
+          IMAGE: system-images;android-36;google_apis;x86_64
+          ANDROID_AVD_HOME: ${{ runner.temp }}
+        run: |
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator "$IMAGE" > "$RUNNER_TEMP/sdkmanager.txt"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.txt" 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' || { cat "$RUNNER_TEMP/emulator.txt"; exit 1; }
+      - name: The dashboard, in every scenario
+        if: ${{ !cancelled() && steps.phone.outcome == 'success' }}
+        run: python -I tests/browser/dashboard_matrix.py --start agentcake/__main__.py --android --json dashboard-matrix.json
+      - name: Its rows
+        if: ${{ !cancelled() && steps.phone.outcome == 'success' }}
+        run: cat dashboard-matrix.json

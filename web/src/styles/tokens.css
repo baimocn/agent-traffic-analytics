@@ -4,9 +4,13 @@
    Documented in /DESIGN.md §3 (the table there must match this file: npm run check:ui).
    Plain CSS on purpose: the React app imports it (index.css). */
 
-@font-face { font-family: "Fredoka"; src: url("../assets/fonts/Fredoka-Variable.ttf") format("truetype"); font-weight: 300 700; font-display: swap; }
-@font-face { font-family: "Nunito"; src: url("../assets/fonts/Nunito-Variable.ttf") format("truetype"); font-weight: 200 1000; font-display: swap; }
-@font-face { font-family: "Inter"; src: url("../assets/fonts/Inter-Variable.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+/* The pages' own fonts, which index.html preloads. Their names start with "AgentCake ", which no other stylesheet uses:
+   src/lib/fonts.ts knows them by it, and no "Inter" that a browser extension adds is drawn in place of ours.
+   Each has its file a second time, under an address of its own, which a browser asks for only when the first one fails:
+   Safari takes a preload that failed for the page's next load too, which would then stay in the fallback fonts. */
+@font-face { font-family: "AgentCake Fredoka"; src: url("../assets/fonts/Fredoka-Variable.ttf") format("truetype"), url("../assets/fonts/Fredoka-Variable.ttf?again") format("truetype"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "AgentCake Nunito"; src: url("../assets/fonts/Nunito-Variable.ttf") format("truetype"), url("../assets/fonts/Nunito-Variable.ttf?again") format("truetype"); font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "AgentCake Inter"; src: url("../assets/fonts/Inter-Variable.ttf") format("truetype"), url("../assets/fonts/Inter-Variable.ttf?again") format("truetype"); font-weight: 100 900; font-display: swap; }
 
 :root {
   /* shadcn/ui variables */
@@ -72,11 +76,11 @@
   --avatar-5: #d77fdc;
   --avatar-6: #5cc8cf;
   /* type */
-  --font-sans: "Nunito", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-heading: "Fredoka", "Nunito", ui-rounded, system-ui, sans-serif;
+  --font-sans: "AgentCake Nunito", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: "AgentCake Fredoka", "AgentCake Nunito", ui-rounded, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* the logo's wordmark and Crumb's "z": Fredoka in either style (in this one, the headings' own font) */
-  --font-logo: "Fredoka", "Nunito", ui-rounded, system-ui, sans-serif;
+  --font-logo: "AgentCake Fredoka", "AgentCake Nunito", ui-rounded, system-ui, sans-serif;
   /* Minimal style's (below) label size and the soft shadow of its menus and dialogs; nothing in this style uses them */
   --label-font-size: 0.8125rem;
   --menu-shadow-color: rgb(101 119 134 / 0.2);
@@ -110,6 +114,6 @@
   --shadow-color: transparent;
   --faint-foreground: #64717d;
   --highlight-foreground: #0f1419;
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-heading: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "AgentCake Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: "AgentCake Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }

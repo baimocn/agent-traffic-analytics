@@ -1,18 +1,16 @@
 """.github/workflows/tests.yml: when a test-<name> branch is pushed, it runs what a pull request passes
-(CONTRIBUTING.md, "Tests and checks") on GitHub's machines, in one run: Linux and macOS with the oldest Python AgentCake
-supports and the release's Python, with the browser tests; Windows x64 with both, Windows Arm64 with the release's. Each
-machine reports every failure, Linux and macOS run CONTRIBUTING.md's commands as they are written (a new scratch
-CAKE_HOME for the tests), Windows keeps its own defaults with a scratch CAKE_HOME of its own and the tests' other
-scratch folders (TEMP, TMP) on the runner's disk, a file opened without an encoding fails the tests, the browser tests
-have Node, web/'s packages, the built local pages and a Chrome that starts, nothing reads a secret or keeps a
-credential, the token can only read, and every action is pinned by commit, as release.yml pins it. .gitattributes checks
-text files out with LF line endings everywhere, so the tests read the same bytes on each system. A third job checks the
-local pages on macOS: tests/test_tests_workflow_pages.py.
+(CONTRIBUTING.md, "Tests and checks") on GitHub's machines, in one run: Linux, macOS and Windows x64 with the oldest
+Python AgentCake supports and the release's, Windows Arm64 with the release's. Each machine reports every failure, Linux
+and macOS run CONTRIBUTING.md's commands as they are written (a new scratch CAKE_HOME for the tests), Windows keeps its
+own defaults with a scratch CAKE_HOME of its own and the tests' other scratch folders (TEMP, TMP) on the runner's disk,
+a file opened without an encoding fails the tests, the browser tests have Node, web/'s packages, the built local pages
+and a Chrome that starts, nothing reads a secret or keeps a credential, the token can only read, and every action is
+pinned by commit, as release.yml pins it. .gitattributes checks text files out with LF line endings everywhere, so the
+tests read the same bytes on each system. The other jobs check the local pages: pages in test_tests_workflow_pages.py,
+browsers and android in test_tests_workflow_browsers.py.
 
-Run with the tests' command in CONTRIBUTING.md, "Tests and checks", from the repository root.
-
-The files are read as text (no YAML parser in the standard library): each check compares the lines that do the thing,
-comments left out, so that a line added next to them fails as well.
+Run with the tests' command in CONTRIBUTING.md, from the repository root. The files are read as text (the standard
+library has no YAML parser): each check compares the lines that do the thing, so a line added next to them fails too.
 """
 import os
 import re
@@ -43,6 +41,7 @@ PROBE = 'python -I -c "import platform, sys; print(sys.version, platform.machine
 # CONTRIBUTING.md's scratch data folder in front of the tests: a new one for every run, $(mktemp -d) quoted or not
 SCRATCH = re.compile(r'^CAKE_HOME=(?:"\$\(mktemp -d\)"|\$\(mktemp -d\)) ')
 WINDOWS_CAKE_HOME = "          CAKE_HOME: ${{ runner.temp }}\\cake-home"  # a data folder in the runner's temp
+BROWSERS_CAKE_HOME = "          CAKE_HOME: ${{ runner.temp }}/cake-home"  # the browsers job's, on each system
 # Where Python's tempfile puts the tests' other scratch folders on Windows: the runner's temporary folder too, on the
 # disk the checkout is on, not the system disk TEMP and TMP name by default, where writing stalled for minutes at times
 WINDOWS_TEMP = ["          TEMP: ${{ runner.temp }}", "          TMP: ${{ runner.temp }}"]
@@ -51,13 +50,14 @@ WINDOWS_TESTS_ENV = ["        env:", WINDOWS_CAKE_HOME] + WINDOWS_TEMP
 UNIX_NAME = "    name: ${{ matrix.os }}, Python ${{ matrix.python }}"
 WINDOWS_NAME = "    name: ${{ matrix.os }} ${{ matrix.architecture }}, Python ${{ matrix.python }}"
 UNIX_ENV = ["    env:", "      CAKE_CHROME: ${{ matrix.chrome }}"]  # the browser every browser test launches
+WINDOWS_ENV = ["    env:", r"      CAKE_CHROME: C:\Program Files\Google\Chrome\Application\chrome.exe"]
 # Each command's step name, as a list of failures shows it: the probe first, the checks in CONTRIBUTING.md's order,
 # the tests last (named Tests)
 STEP_NAMES = {"Python and machine": PROBE, "Nothing hard-coded": "python3 tools/check_hardcode.py",
               "Standard library only": "python3 tools/check_imports.py",
               "Standard library only, in tools": "python3 tools/check_imports.py tools",
               "Small files": "python3 tools/check_size.py"}
-# Before the Python steps on Linux and macOS: what the browser tests need, each in its folder (None: the root)
+# Before the Python steps: what the browser tests need, each in its folder (None: the root)
 BROWSER_STEPS = ["The local pages' packages", "The local pages, built", "esbuild, for cake.js",
                  "A Chromium that starts"]
 
@@ -182,9 +182,9 @@ class Workflow(unittest.TestCase):
         self.assertEqual(len(tests), 1, tests)
         return tests[0]
 
-    def test_it_has_a_name_a_trigger_a_token_and_three_jobs_and_nothing_else(self):
+    def test_it_has_a_name_a_trigger_a_token_and_five_jobs_and_nothing_else(self):
         self.assertEqual([key for key, _ in top_level(self.text)], ["name", "on", "permissions", "jobs"])
-        self.assertEqual(keys(self.blocks["jobs"], 2), ["unix", "windows", "pages"])
+        self.assertEqual(keys(self.blocks["jobs"], 2), ["unix", "windows", "pages", "browsers", "android"])
 
     def test_it_runs_when_a_test_branch_is_pushed_only(self):
         self.assertEqual(self.blocks["on"], ["on:", "  push:", '    branches: ["test-*"]'])
@@ -219,17 +219,11 @@ class Workflow(unittest.TestCase):
         self.assertEqual(block(setup, "        with:")[1:], python_with)
         return others
 
-    def test_linux_and_macos_set_up_what_the_browser_tests_need_as_the_release_does_then_run_the_commands(self):
-        """Node is the release's; web/'s packages and esbuild are installed with the release's command (no install
-        script of any package runs), the local pages are built as the release builds them, and the Chrome must start;
-        then CONTRIBUTING.md's commands as they are written there, the probe first and the tests last. No condition,
-        container or other key on the job, each machine's own name, a timeout of an hour, no two steps with one name:
-        no step can skip, move, or soften another."""
-        self.assertEqual(keys(self.unix, 4), ["name", "runs-on", "timeout-minutes", "strategy", "env", "steps"])
-        self.assertIn(UNIX_NAME, self.unix)
-        self.assertEqual(block(self.unix, UNIX_NAME), [UNIX_NAME], "the name goes on in the line below")
-        self.assertIn("    timeout-minutes: 60", self.unix)
-        node, *commands = self.checkout_and_python(self.unix, ["          python-version: ${{ matrix.python }}"])
+    def after_the_browser_tests_setup(self, after_python):
+        """The steps after what the browser tests need, which is the same on each system: Node is the release's; web/'s
+        packages and esbuild are installed with the release's command (no install script of any package runs), the
+        local pages are built as the release builds them, and the Chrome must start."""
+        node, *others = after_python
         self.assertEqual(keys(node, 8), ["uses", "id", "with"])
         self.assertTrue(node[0].startswith("      - uses: actions/setup-node@"))
         self.assertEqual(node[1:], ["        id: node", "        with:",
@@ -239,53 +233,68 @@ class Workflow(unittest.TestCase):
         browser = [(BROWSER_STEPS[0], web["folder"], install), (BROWSER_STEPS[1], web["folder"], build),
                    (BROWSER_STEPS[2], cakejs["tools_folder"], " ".join(cakejs["install"])),
                    (BROWSER_STEPS[3], None, "node tests/browser/chromium.mjs")]
+        self.assertEqual(others[:len(browser)], [[f"      - name: {name}", f"        {AFTER_NODE}"]
+                                                 + ([f"        working-directory: {folder}"] if folder else [])
+                                                 + [f"        run: {run}"] for name, folder, run in browser])
+        return others[len(browser):]
+
+    def assert_names_differ(self, job):
+        first = [step[0] for step in steps(job)]
+        self.assertEqual(len(set(first)), len(first), "a list of failures tells the steps apart by their names")
+
+    def test_linux_and_macos_set_up_what_the_browser_tests_need_then_run_the_commands(self):
+        """CONTRIBUTING.md's commands as they are written there, the probe first and the tests last. No condition,
+        container or other key on the job, each machine's own name, a timeout of an hour, no two steps with one name:
+        no step can skip, move, or soften another."""
+        self.assertEqual(keys(self.unix, 4), ["name", "runs-on", "timeout-minutes", "strategy", "env", "steps"])
+        self.assertIn(UNIX_NAME, self.unix)
+        self.assertEqual(block(self.unix, UNIX_NAME), [UNIX_NAME], "the name goes on in the line below")
+        self.assertIn("    timeout-minutes: 60", self.unix)
+        commands = self.after_the_browser_tests_setup(
+            self.checkout_and_python(self.unix, ["          python-version: ${{ matrix.python }}"]))
         tests = self.the_tests_command()
         checks = [command for command in pull_request_commands() if command != tests]
         named = {run: name for name, run in STEP_NAMES.items()}
         self.assertLessEqual(set(checks), set(named), "a command of CONTRIBUTING.md that has no step name here")
         python = [("Python and machine", PROBE.replace("python ", "python3 ", 1))] + \
             [(named[run], run) for run in checks] + [("Tests", tests)]
-        names = [command[0][len("      - name: "):] for command in commands]
-        self.assertEqual(len(set(names)), len(names), "a list of failures tells the steps apart by their names")
-        self.assertEqual(commands, [[f"      - name: {name}", f"        {AFTER_NODE}"]
-                                    + ([f"        working-directory: {folder}"] if folder else [])
-                                    + [f"        run: {run}"] for name, folder, run in browser]
-                         + [[f"      - name: {name}", f"        {AFTER_PYTHON}", f"        run: {run}"]
-                            for name, run in python])
+        self.assert_names_differ(self.unix)
+        self.assertEqual(commands, [[f"      - name: {name}", f"        {AFTER_PYTHON}", f"        run: {run}"]
+                                    for name, run in python])
 
     def test_the_browser_tests_launch_the_machines_chrome_and_nothing_else_names_a_browser(self):
         """CAKE_CHROME, the browser every browser script launches (tests/browser/chromium.mjs), is the job's, for the
         check that it starts and for the tests alike; playwright-core is web/'s own (no CAKE_PLAYWRIGHT). The pages job
         compares the pages with a browser of its own (tests/test_tests_workflow_pages.py)."""
-        self.assertEqual(block(self.unix, "    env:"), UNIX_ENV)
+        self.assertEqual((block(self.unix, "    env:"), block(self.windows, "    env:")), (UNIX_ENV, WINDOWS_ENV))
         self.assertEqual([line for line in self.lines if "CAKE_CHROME" in line and line not in self.pages],
-                         UNIX_ENV[1:])
+                         UNIX_ENV[1:] + WINDOWS_ENV[1:])
         self.assertNotIn("CAKE_PLAYWRIGHT", self.text)
 
-    def test_windows_runs_the_commands_with_its_own_defaults_after_its_python(self):
+    def test_windows_sets_up_the_same_then_runs_the_commands_with_its_own_defaults(self):
         """No condition, container or other key on the job, each machine's own name, a timeout of an hour, each
         machine's Python, then the commands with nothing but their name, their guard and their line, no two steps
         with one name, the tests last with their CAKE_HOME: no step can skip, move, or soften one, and the data folder
         goes with the tests' line, not with another step's."""
-        self.assertEqual(keys(self.windows, 4), ["name", "runs-on", "timeout-minutes", "strategy", "steps"])
+        self.assertEqual(keys(self.windows, 4), ["name", "runs-on", "timeout-minutes", "strategy", "env", "steps"])
         self.assertIn(WINDOWS_NAME, self.windows)
         self.assertEqual(block(self.windows, WINDOWS_NAME), [WINDOWS_NAME], "the name goes on in the line below")
         self.assertIn("    timeout-minutes: 60", self.windows)
-        commands = self.checkout_and_python(self.windows, ["          python-version: ${{ matrix.python }}",
-                                                           "          architecture: ${{ matrix.architecture }}"])
+        commands = self.after_the_browser_tests_setup(
+            self.checkout_and_python(self.windows, ["          python-version: ${{ matrix.python }}",
+                                                    "          architecture: ${{ matrix.architecture }}"]))
         tests = on_windows(self.the_tests_command())
         checks = [on_windows(command) for command in pull_request_commands() if on_windows(command) != tests]
         named = {on_windows(run): name for name, run in STEP_NAMES.items() if name != "Python and machine"}
         self.assertLessEqual(set(checks), set(named), "a command of CONTRIBUTING.md that has no step name here")
         expected = [("Python and machine", PROBE)] + [(named[run], run) for run in checks] + [("Tests", tests)]
-        names = [command[0][len("      - name: "):] for command in commands]
-        self.assertEqual(len(set(names)), len(names), "a list of failures tells the steps apart by their names")
+        self.assert_names_differ(self.windows)
         self.assertEqual(commands, [[f"      - name: {name}", f"        {AFTER_PYTHON}", f"        run: {run}"]
                                     + (WINDOWS_TESTS_ENV if run == tests else []) for name, run in expected])
 
     def test_every_job_runs_what_a_pull_request_passes_and_fails_on_a_default_encoding(self):
         """Every command of CONTRIBUTING.md and nothing else in each job, besides git's default branch, the line that
-        says which Python and CPU ran and, on Linux and macOS, what the browser tests need."""
+        says which Python and CPU ran and what the browser tests need."""
         commands = pull_request_commands()
         self.assertTrue(commands)
         for command in commands:
@@ -304,11 +313,11 @@ class Workflow(unittest.TestCase):
         """One machine failing does not stop the others, one command failing does not skip the ones after it, and no
         failure is taken for a pass; none runs when the Python (or, for npm and node, the Node) of the machine could not
         be set up, and in the pages job what opens the browser none when it could not be unpacked (the steps of that job
-        are each compared in test_tests_workflow_pages)."""
-        self.assertEqual(self.lines.count("      fail-fast: false"), 2)
+        and of the browsers and android jobs are each compared in their own modules)."""
+        self.assertEqual(self.lines.count("      fail-fast: false"), 3)
         self.assertNotIn("continue-on-error", self.text)
         self.assertEqual(len(re.findall(r"(?m)^      - uses: actions/setup-python@\S+ # .+\n        id: python$",
-                                        self.text)), 2)
+                                        self.text)), 4)
         self.assertRegex(self.text, r"(?m)^      - uses: actions/setup-node@\S+ # .+\n        id: node$")
         for job in (self.unix, self.windows, self.pages):  # the pages job has Node only
             runs = [index for index, line in enumerate(job) if line.startswith("        run: ")]
@@ -326,22 +335,23 @@ class Workflow(unittest.TestCase):
                 self.assertIn(job[step + 1], [f"        {guard}" for guard in guards], job[index])
 
     def test_the_tests_get_a_scratch_cake_home_never_a_folder_in_the_home_folder(self):
-        """CAKE_HOME, AgentCake's data folder: on Linux and macOS a new folder from mktemp, in CONTRIBUTING.md's own
-        line; on Windows a folder in the runner's temporary folder, set in the tests' own env (a job's env cannot name
-        runner.temp, and PowerShell has no VAR=value prefix). Nothing else sets it."""
+        """CAKE_HOME, AgentCake's data folder: on Linux and macOS a new one from mktemp, in CONTRIBUTING.md's own line;
+        on Windows, and for the browsers job's one test, a folder in the runner's temporary one, in the step's env (a
+        job's env cannot name runner.temp, and PowerShell has no VAR=value prefix). Nothing else sets it."""
         unix_tests = block(self.unix, "      - name: Tests")
         self.assertTrue(unix_tests[-1].startswith("        run: "), unix_tests)
         self.assertRegex(unix_tests[-1][len("        run: "):], SCRATCH)  # $(mktemp -d) quoted or not
         self.assertEqual(block(block(self.windows, "      - name: Tests"), "        env:"), WINDOWS_TESTS_ENV)
-        self.assertEqual([line for line in self.lines if "CAKE_HOME" in line], [unix_tests[-1], WINDOWS_CAKE_HOME])
+        self.assertEqual([line for line in self.lines if "CAKE_HOME" in line],
+                         [unix_tests[-1], WINDOWS_CAKE_HOME, BROWSERS_CAKE_HOME])
 
     def test_on_windows_the_tests_scratch_folders_are_on_the_runners_disk(self):
         """TEMP and TMP, where Python's tempfile puts a scratch folder on Windows, name the runner's temporary folder
         in the tests' own env: on the system disk, where they point by default, writing stalled now and then for
         minutes, and with it every test that writes files (a serve starting among them). Linux and macOS keep their
-        own, and nothing else sets them, TMPDIR included."""
+        own, and nothing else sets them, TMPDIR included, but the browsers job, which starts a serve there twice."""
         self.assertEqual(block(block(self.windows, "      - name: Tests"), "        env:")[2:], WINDOWS_TEMP)
-        self.assertEqual([line for line in self.lines if re.search(r"\b(TEMP|TMP|TMPDIR)\b", line)], WINDOWS_TEMP)
+        self.assertEqual([line for line in self.lines if re.search(r"\b(TEMP|TMP|TMPDIR)\b", line)], WINDOWS_TEMP * 3)
 
     def test_python_keeps_each_systems_defaults(self):
         """No UTF-8 mode and no encoding variables: the tests see the encoding each system gives a program (on
@@ -373,8 +383,7 @@ class Workflow(unittest.TestCase):
 
     def test_no_other_workflow_runs_the_tests(self):
         """windows.yml, which ran the Windows job on windows-test-<name> branches, is this file's windows job now; the
-        others run for a release. GitHub runs the .yml and .yaml files of the folder; another file there (Finder's, an
-        editor's) runs nothing."""
+        others run for a release. GitHub runs only the .yml and .yaml files of the folder."""
         workflows = [name for name in os.listdir(os.path.dirname(WORKFLOW)) if name.endswith((".yml", ".yaml"))]
         self.assertEqual(sorted(workflows), ["image.yml", "pypi.yml", "release.yml", "tests.yml"])
 

@@ -4,10 +4,16 @@ import * as React from "react"
 import { cn } from "cn"
 import * as RechartsPrimitive from "recharts"
 import type { TooltipValueType } from "recharts"
+import { clearStringCache } from "recharts/es6/util/DOMUtils"
 import { tooltipSurface } from "@/components/ui/tooltip"
+import { onFontIn } from "@/lib/fonts"
 
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const
 type TooltipNameType = number | string
+
+// cake: recharts keeps the size of every label it has measured, by the label's text and whatever its font. When one of
+// the pages' fonts comes in after the first paint, those sizes go, before a chart draws again (lib/fonts.ts useFontsIn).
+onFontIn(clearStringCache)
 
 export type ChartConfig = Record<
   string,

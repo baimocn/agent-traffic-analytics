@@ -79,13 +79,14 @@ export function AgentAvatar({ name = "", look, className, box }: { name?: string
 /** An agent as a tag (a row, the session page's header): the avatar of its label's first part (avatarName: its name or
  *  operator, the parts the API gives; Unnamed's is the one grey avatar) + its label and, when known, how sure the name is after it ("Claude in Chrome · likely"),
  *  so the word reads as the name's and never as the verdict's; inside the name it qualifies, the word is lower case (a
- *  row's own tag beside the name keeps "Likely"). On hover and on focus it says how sure the name is, or, for an agent
- *  no name fits, what its evidence shows (agentAbout). */
+ *  row's own tag beside the name keeps "Likely"). It is never wider than the row it is in (size name): its words wrap
+ *  there. On hover and on focus it says how sure the name is, or, for an agent no name fits, what its evidence shows
+ *  (agentAbout). */
 export function AgentTag({ agent, className }: { agent: Pick<AgentName, "name" | "label" | "operator" | "form" | "certainty">; className?: string }) {
   const sure = agent.name && agent.certainty ? TAXONOMY.names[agent.certainty] : null
   const about = agentAbout(agent)
   const tag = (
-    <Badge variant="tag" className={className}>
+    <Badge variant="tag" size="name" className={className}>
       <span className="inline-flex"><AgentAvatar name={avatarName(agent)} className="size-4" /></span>{agent.label}
       {sure && <><span aria-hidden>·</span>{sure.label.toLowerCase()}</>}
     </Badge>

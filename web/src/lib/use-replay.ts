@@ -5,13 +5,19 @@
 // however short), or the shown replay runs out while the session goes on, or the owner picks another view, the player
 // opens that tab's replay at the same moment of the session's clock, playing on if it was playing (through that tab's
 // tail too); a jump asked while a tab's replay loads starts it again from there. The chunks already read are kept, so
-// going back costs no request.
+// going back costs no request. While the replay waits for long (slow, ./slow.ts: as it opens, as playback gets to a
+// chunk that isn't in, or as it is moved to a moment whose chunks aren't), Try again asks anew for what is on its way,
+// the chunks and the player's own files: the replay stays where it is.
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { Actor, ReplayChunk, ReplayMissing, Segment, SessionDetail } from "@/data/types"
 import { asApiError } from "@/data/api"
 import { ReplayEngine, SPEEDS } from "./replay-engine"
 import { nextAfter, openingMs, openingView, playable, sourceAt, sourcesOf, tabNumbers, type ReplayView } from "./replay-tabs"
+import type { Waits } from "./replay-options"
 import { addressAt, clampMs, handoffJump } from "./replay-timing"
+import { resendable } from "./resend"
+import { reloadPlayer } from "./rrweb-player"
+import { useSlow } from "./slow"
 
 export { SPEEDS }
 export type { ReplayView }
@@ -36,6 +42,8 @@ export type ReplayState = {
   playing: boolean
   /** Playing, but the next chunk hasn't arrived yet. */
   waiting: boolean
+  /** Loading or waiting for long: the stage says so, with Try again. */
+  slow: boolean
   /** Ready, but no page was recorded up to the playhead: the stage shows only the pointer and the clicks. */
   noPage: boolean
   speed: number
@@ -72,17 +80,20 @@ export function useReplay(d: SessionDetail, fetchChunk: (n: number, signal: Abor
   const [error, setError] = useState<string | null>(null)
   const [timeMs, setTimeMs] = useState(initialMs)
   const [playing, setPlaying] = useState(false)
-  const [waiting, setWaiting] = useState(false)
+  const [waits, setWaits] = useState<Waits>(null)
+  const [waited, setWaited] = useState(0) // the waits so far, Try again's too: each has a count of its own (slow)
   const [paged, setPaged] = useState(true)
   const [speed, setSpeedState] = useState(SPEEDS[0])
   const [address, setAddress] = useState(() => addressAt([], initialMs, source.replay.start_url, source.pages))
   const [attempt, setAttempt] = useState(0)
+  const slow = useSlow((status === "loading" || waits) && `${attempt}.${waited}`)
   const engine = useRef<ReplayEngine | null>(null)
   const start = useRef({ ms: initialMs, play: false, goesOn: false }) // where the next engine starts, and how
   const now = useRef({ view, shown, playing, speed, status }) // what the player is now: a switch sets it at once
   now.current = { view, shown, playing, speed, status }
   const chunks = useRef(new Map<string, Promise<ReplayChunk>>()) // the tabs' chunks read so far (several tabs only)
   const fetches = useRef<AbortController | null>(null)
+  const onTheWay = useRef(new Set<() => void>()) // how to ask again for each chunk asked for and not in yet
 
   useEffect(() => {
     const controller = new AbortController()
@@ -108,7 +119,7 @@ export function useReplay(d: SessionDetail, fetchChunk: (n: number, signal: Abor
     setShown(index)
     setTimeMs(shownMs)
     setPlaying(play)
-    setWaiting(false)
+    setWaits(null)
     setAddress(addressAt([], ms, next.replay.start_url, next.pages))
     setStatus(status)
   }
@@ -135,16 +146,24 @@ export function useReplay(d: SessionDetail, fetchChunk: (n: number, signal: Abor
     switchTo(wanted, ms, true)
     return true
   }
+  /** Reads a chunk, which Try again can ask for anew until it is in. */
+  const read = (n: number, signal: AbortSignal, tab?: string) => {
+    const { answer, resend } = resendable((own) => fetchChunk(n, own, tab), signal)
+    const over = () => { onTheWay.current.delete(resend) }
+    onTheWay.current.add(resend)
+    answer.then(over, over)
+    return answer
+  }
   /** The chunk for an engine: a session of one tab reads it with the engine's own request, as it always did; several
    *  tabs keep what they read, so a tab shown again reads nothing twice. */
   const chunkOf = (n: number, signal: AbortSignal) => {
-    if (source.id === null) return fetchChunk(n, signal)
-    const key = `${source.id}:${n}`
-    let found = chunks.current.get(key)
+    if (source.id === null) return read(n, signal)
+    const kept = chunks.current, key = `${source.id}:${n}`
+    let found = kept.get(key)
     if (!found) {
-      found = fetchChunk(n, fetches.current?.signal ?? signal, source.id)
-      found.catch(() => chunks.current.delete(key))
-      chunks.current.set(key, found)
+      found = read(n, fetches.current?.signal ?? signal, source.id)
+      found.catch(() => kept.delete(key))
+      kept.set(key, found)
     }
     return found
   }
@@ -162,13 +181,17 @@ export function useReplay(d: SessionDetail, fetchChunk: (n: number, signal: Abor
       setStatus("failed")
       setPlaying(false)
     })
+    const wait = live((what: Waits) => {
+      setWaits(what)
+      if (what) setWaited((n) => n + 1)
+    })
     const single = source.id === null
     const current: ReplayEngine = new ReplayEngine({
       el: element, replay: source.replay, durationMs: d.timeline.duration_ms, segments: source.segments, sessionPages: source.pages, labels: labels(source.agent),
       fetchChunk: (n) => chunkOf(n, controller.signal),
       ...(single ? {} : { startMs: start.current.ms, autoplay: start.current.play, goesOn: start.current.goesOn }),
       stops: d.follow?.map((stretch) => stretch.start_ms),
-      on: { time: live(setTimeMs), playing: live(setPlaying), waiting: live(setWaiting), address: live(setAddress), page: live(setPaged),
+      on: { time: live(setTimeMs), playing: live(setPlaying), waiting: wait, address: live(setAddress), page: live(setPaged),
         failed: fail, ended: live(ended), stop: (ms) => engine.current === current && stopAt(ms), ...(single ? {} : { playPast: live(playPast) }) },
     })
     engine.current = current
@@ -219,7 +242,7 @@ export function useReplay(d: SessionDetail, fetchChunk: (n: number, signal: Abor
     },
   }
   return {
-    status, missing: source.replay.missing, error, timeMs, playing, waiting, noPage: status === "ready" && !paged, speed, address, mount, nextHandoff,
+    status, missing: source.replay.missing, error, timeMs, playing, waiting: waits === "next", slow, noPage: status === "ready" && !paged, speed, address, mount, nextHandoff,
     play: () => engine.current?.play(),
     pause: () => engine.current?.pause(),
     seek: (ms) => (sources.length > 1 ? seekTo(ms, now.current.playing) : void engine.current?.seek(ms)),
@@ -227,6 +250,11 @@ export function useReplay(d: SessionDetail, fetchChunk: (n: number, signal: Abor
     jumpTo: (ms) => (sources.length > 1 ? jumpTo(ms) : void engine.current?.seek(ms, true)),
     jumpToHandoff: () => { if (nextHandoff !== null) (sources.length > 1 ? jumpTo(nextHandoff) : void engine.current?.seek(nextHandoff, true)) },
     retry: () => {
+      if (status !== "failed") {
+        setWaited((n) => n + 1)
+        reloadPlayer()
+        return [...onTheWay.current].forEach((resend) => resend())
+      }
       setError(null)
       start.current = { ms: rawMs(), play: false, goesOn: false }
       setAttempt((n) => n + 1)

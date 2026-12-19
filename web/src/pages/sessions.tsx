@@ -8,7 +8,7 @@
 // in the filter bar says which. A Paths row adds the exact visited pathname to the list's URL. Its own filter tag
 // clears just that path. After an upgrade from a version before 0.6.2, a note above the filters says how far the tabs
 // that version recorded are joined into sessions (visit_upgrade, as on the dashboard).
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useLocation, useSearchParams } from "react-router"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -20,7 +20,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Hint, PageHeader, TableNote } from "@/components/cake/bits"
 import { Crumb } from "@/components/cake/crumb"
 import { IntentFilter, type IntentChoice } from "@/components/cake/intent"
-import { Loaded } from "@/components/cake/page-state"
+import { Loaded, SlowNote } from "@/components/cake/page-state"
 import { SessionRow } from "@/components/cake/session-row"
 import { Legend } from "@/components/cake/verdict"
 import { VisitUpgradeNote } from "@/components/cake/visit-upgrade"
@@ -30,6 +30,7 @@ import { ALL, ANY_AGENT, VERDICT_FILTERS, choiceQuery, pick, readEvidence, readI
 import { TAXONOMY, TURNS_ORDER } from "@/lib/taxonomy"
 import { sessionCount } from "@/lib/counts"
 import { integer } from "@/lib/format"
+import { useSlow } from "@/lib/slow"
 import { WORDS } from "@/lib/words"
 import { RangeFilter } from "@/pages/dashboard"
 
@@ -100,24 +101,28 @@ function SessionList({ query, page, filters, set, clear, row, clearRow }: {
 }) {
   const [more, setMore] = useState<SessionSummary[]>([])
   const [next, setNext] = useState(page.next)
-  const [loading, setLoading] = useState(false)
+  const [asking, setAsking] = useState<AbortController | null>(null) // Load more's request on its way
   const [error, setError] = useState<string | null>(null)
+  const slow = useSlow(asking)
+  useEffect(() => () => asking?.abort(), [asking]) // Try again sent another, or the list goes
   const { search } = useLocation()
   const rows = [...page.results, ...more]
   const total = page.total // the rows on screen, even while a new filter loads
   const left = total - rows.length
   const loadMore = async (cursor: string) => {
-    setLoading(true)
+    const mine = new AbortController()
+    setAsking(mine)
+    setError(null)
     try {
-      const nextPage = await api.sessions({ ...query, cursor })
+      const nextPage = await api.sessions({ ...query, cursor }, mine.signal)
+      if (mine.signal.aborted) return
       setMore((m) => [...m, ...nextPage.results])
       setNext(nextPage.next)
-      setError(null)
     } catch (e) {
+      if (mine.signal.aborted) return
       setError(asApiError(e).message)
-    } finally {
-      setLoading(false)
     }
+    setAsking(null)
   }
   return (
     <>
@@ -178,9 +183,10 @@ function SessionList({ query, page, filters, set, clear, row, clearRow }: {
         </CardContent></Card>
       )}
       {error && <Alert variant="destructive"><AlertDescription>Couldn't load more sessions. {error} Try again.</AlertDescription></Alert>}
+      {slow && next && <SlowNote text={WORDS.slow.loading} onRetry={() => void loadMore(next)} />}
       {next && (
         <div className="flex justify-center">
-          <Button variant="outline" disabled={loading} onClick={() => void loadMore(next)}>{`Load ${left > 0 ? Math.min(page.page_size, left) : page.page_size} more sessions`}</Button>
+          <Button variant="outline" disabled={asking !== null} onClick={() => void loadMore(next)}>{`Load ${left > 0 ? Math.min(page.page_size, left) : page.page_size} more sessions`}</Button>
         </div>
       )}
     </>

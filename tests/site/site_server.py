@@ -11,7 +11,8 @@ middleware signs it (agentcake.edge_token.mint), as the demo shop's pages did.
     python3 -I tests/site/site_server.py --cake http://127.0.0.1:<port> --site-key <key> [--secret-file <file>] [--port N]
 
 prints the site's address and serves until stopped. From Python: serve(cake, site_key, secret=None, port=0) -> server
-(server.url; server.shutdown() stops it); page(name, cake, site_key) -> the page's HTML.
+(server.url; server.shutdown() stops it); page(name, cake, site_key) -> the page's HTML. Server is the listener of
+every stand-in a browser opens (tests/browser/collector.py and test_spa_replay.py too).
 """
 import argparse
 import html
@@ -34,6 +35,18 @@ ASSETS = {"/demo/shop.js": ("shop.js", "application/javascript; charset=utf-8"),
           "/demo/shop.css": ("shop.css", "text/css; charset=utf-8")}
 LOCAL_HOST = "127.0.0.1"
 MS_PER_S = 1000
+GONE = (BrokenPipeError, ConnectionAbortedError, ConnectionResetError)  # what a socket raises once its client reset it
+
+
+class Server(ThreadingHTTPServer):
+    """A browser that a test closes while a page loads may reset its connections: no error of the test's, and no
+    traceback in its log, where the release's check for warnings finds it. Any other error still writes one, and so do
+    the kinds of these that a browser can't cause: an AgentCake that a handler asked and that refused the connection, or
+    closed it without an answer (http.client.RemoteDisconnected)."""
+
+    def handle_error(self, request, client_address):
+        if type(sys.exception()) not in GONE:
+            super().handle_error(request, client_address)
 
 
 def page(name, cake, site_key):
@@ -78,7 +91,7 @@ def serve(cake, site_key, secret=None, port=0):
             self.end_headers()
             self.wfile.write(body)
 
-    server = ThreadingHTTPServer((LOCAL_HOST, port), Handler)
+    server = Server((LOCAL_HOST, port), Handler)
     server.url = f"http://{LOCAL_HOST}:{server.server_address[1]}"
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

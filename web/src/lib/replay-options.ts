@@ -2,10 +2,15 @@
 // and what it tells the page as it plays.
 import type { Actor, ReplayChunk, ReplayInfo, Segment, SessionPage } from "@/data/types"
 
+/** What is still to be read that the replay can't go on without: the next chunk, once playback has got to the end of
+ *  what is read ("next"), or the chunks of the moment it was moved to ("move"). */
+export type Waits = "next" | "move" | null
+
 export type EngineUpdates = {
   time(ms: number): void
   playing(on: boolean): void
-  waiting(on: boolean): void
+  /** Said anew for each wait, also for one of the same kind (moved again while a move waits); null: nothing more. */
+  waiting(what: Waits): void
   address(href: string): void
   /** Whether the player has a page to show at the playhead (false: only the pointer and the clicks). */
   page(shown: boolean): void

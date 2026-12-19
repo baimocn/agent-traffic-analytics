@@ -63,6 +63,7 @@ ROBOTS = {
     "Claude-Agent": {"function": "AI Agents", "operator": "Unclear at this time."},
     "ExampleAgent": {"function": "AI Agents", "operator": "[Example Inc](https://example.com)"},
     "Spider": {"function": "AI Data Scrapers", "operator": "Unclear at this time."},
+    "Scout": {"function": "AI Search Crawlers", "operator": "[Project Scout](https://scout.killjoyai.com/)"},
 }
 SAIL = '''schema = "draft-kelley-webbotauth-sail-00"
 modified = 2026-11-01T00:00:00Z
@@ -167,8 +168,9 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(self.names["exampleagent"]["operator"], "Example Inc")
         self.assertEqual(self.names["gptbot"]["kind"], "ai-crawler")
         self.assertIn("ai-robots-txt", self.names["claude-agent"]["sources"])
-        self.assertIn("Spider", about["skipped"])
-        self.assertNotIn("spider", self.names)
+        for word in ("Spider", "Scout"):  # added, each visit whose User-Agent has the word would be a bot's
+            self.assertIn(word, about["skipped"])
+            self.assertNotIn(word.lower(), self.names)
 
     def test_our_own_entry_keeps_the_rules_its_browser_matches_by_design(self):
         browser = self.names["antigravity-browser"]

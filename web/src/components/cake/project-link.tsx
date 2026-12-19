@@ -8,13 +8,16 @@ import { Button } from "@/components/ui/button"
 import { siteAddress } from "@/lib/format"
 import { Hint } from "./bits"
 
+/** Its words end in "…" where the bar has no room for them, so that the bar's end stays in view. */
+const NARROWS = "sm:min-w-0 sm:shrink"
+
 export function ProjectLink({ domain, connected }: { domain: string | null; connected: boolean }) {
   if (!domain) {
-    return <Button asChild variant="ghost" size="sm"><Link to={connected ? "/settings" : "/"}><Globe aria-hidden /><span className="max-sm:sr-only">Set up your website</span></Link></Button>
+    return <Button asChild variant="ghost" size="sm" className={NARROWS}><Link to={connected ? "/settings" : "/"}><Globe aria-hidden /><span className="truncate max-sm:sr-only">Set up your website</span></Link></Button>
   }
   return (
     <Hint text={`Open ${domain} in a new tab`}>
-      <Button asChild variant="ghost" size="sm">
+      <Button asChild variant="ghost" size="sm" className={NARROWS}>
         <a href={siteAddress(domain)} target="_blank" rel="noreferrer">
           <Globe aria-hidden /><span className="max-w-40 truncate max-sm:sr-only">{domain}</span><ExternalLink aria-hidden className="max-sm:hidden" />
         </a>

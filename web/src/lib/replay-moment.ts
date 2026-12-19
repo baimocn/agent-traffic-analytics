@@ -1,10 +1,10 @@
 // What a ReplayEngine (./replay-engine.ts) tells the page about each moment it shows, besides the recorded page rrweb
 // draws: the time, the recorded page's address (from the pages its events open, and the session's own list of pages),
-// whether the player has a page to show yet, who acted then (on rrweb's cursor, ./replay-cursor.ts), and whether
-// playback waits for a chunk.
+// whether the player has a page to show yet, who acted then (on rrweb's cursor, ./replay-cursor.ts), and what the
+// replay waits for.
 import type { ReplayEvent } from "@/data/types"
 import { ReplayCursor } from "./replay-cursor"
-import type { EngineOptions } from "./replay-options"
+import type { EngineOptions, Waits } from "./replay-options"
 import { addressAt, clampMs, firstPageIn, pagesIn, type PageAt } from "./replay-timing"
 import type { Replayer } from "./rrweb-player"
 
@@ -15,7 +15,7 @@ export class ReplayMoment {
   private pages: PageAt[] = []
   private firstPageMs = Infinity // from this moment on the player has a page to show; -Infinity: from the start
   private pageShown: boolean | null = null // null: not said yet
-  private waitShown = false
+  private waits: Waits = null
   private shown = -Infinity
 
   constructor(options: EngineOptions, replayer: () => Replayer | null) {
@@ -53,8 +53,8 @@ export class ReplayMoment {
     if (replayer) this.cursor.show(replayer, ms)
   }
 
-  /** The stage's "Loading the next part" while playback waits at a chunk; said only when it changes. */
-  waiting(on: boolean) {
-    if (on !== this.waitShown) { this.waitShown = on; this.o.on.waiting(on) }
+  /** A new wait ("next": the stage's "Loading the next part"), or the end of one (null, said only once). */
+  waiting(what: Waits) {
+    if (what || this.waits) { this.waits = what; this.o.on.waiting(what) }
   }
 }

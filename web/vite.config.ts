@@ -51,18 +51,52 @@ const months = { months: when.months, monthYear: when.month_year }
  *  rest of what it imports; the components, Radix with what it imports (floating-ui, the scroll lock), the icons and
  *  the class helpers. A group takes what its modules import too (Rolldown's includeDependenciesRecursively, on by
  *  default), and the groups take modules in this order: React is only in the first, and clsx, which recharts and the
- *  class helpers share, in the charts. index.html loads them all at once (modulepreload), as it loaded the one script
+ *  class helpers share, in the charts. index.html loads them all at once (itsFiles), as it loaded the one script
  *  before: no page is loaded later. */
 const LIBRARY_CHUNKS = [
   { name: "react", test: /[\\/]node_modules[\\/](?:react|react-dom|react-router|scheduler)[\\/]/ },
   { name: "charts", test: /[\\/]node_modules[\\/]recharts[\\/]/ },
   { name: "ui", test: /[\\/]node_modules[\\/](?:radix-ui|@radix-ui[\\/][^\\/]+|lucide-react|cn|class-variance-authority)[\\/]/ },
 ]
+/** Their files' names, unlike 0.6.7's: two of its scripts (react, rolldown-runtime) are the same here to the byte, and were
+ *  named react-<hash>.js and so on. 0.6.7's page asked for them by modulepreload, so in Safari one that failed there, as
+ *  while AgentCake restarts for the upgrade, would fail under the same name on this release's page too (itsFiles). */
+const LIBRARY_FILES = "assets/lib-[name]-[hash].js"
 
-// Built to dist/ as static files; cake (Python) serves them and a JSON API. Relative base so it works under any path.
+/** How the built index.html asks for its files, so that one that fails or never comes can't leave the page blank for good:
+ *  - the scripts main imports by script tags, not by Vite's modulepreload links: Safari takes a modulepreload that failed
+ *    for the page's next load too, so the page stayed blank after a reload (WebKit bug 270357, still in Safari 27.2).
+ *    Each script still runs once, as main imports it;
+ *  - the stylesheet after the page's content, in index.html's own place for it: see src/lib/stylesheet.ts. */
+function itsFiles(): Plugin {
+  const IN_HEAD = /\s*(<link rel="stylesheet"[^>]*>)(?=[^]*<\/head>)/g, PLACE = "<!-- the stylesheet -->"
+  return {
+    name: "cake-index-files",
+    apply: "build",
+    transformIndexHtml: { order: "post", handler(html, { bundle, chunk }) {
+      const scripts = new Set<string>()
+      const follow = (name: string) => {
+        const file = bundle?.[name]
+        if (file?.type === "chunk") for (const imported of file.imports) if (!scripts.has(imported)) { scripts.add(imported); follow(imported) }
+      }
+      if (chunk) follow(chunk.fileName)
+      const styles = [...html.matchAll(IN_HEAD)].map((found) => found[1]), places = html.split(PLACE).length - 1
+      if (!scripts.size || styles.length !== 1 || places !== 1) throw new Error(`index.html needs the scripts main imports (found ${scripts.size}), one stylesheet in its head (${styles.length}) and one place for it (${places})`)
+      return {
+        html: html.replace(IN_HEAD, "").replace(PLACE, styles[0]),
+        tags: [...scripts].map((name) => ({ tag: "script", attrs: { type: "module", crossorigin: true, src: `${BASE}${name}` }, injectTo: "head" as const })),
+      }
+    } },
+  }
+}
+
+/** Relative, so the pages work under any path. */
+const BASE = "./"
+
+// Built to dist/ as static files; cake (Python) serves them and a JSON API.
 // The build also writes the bundled packages' licence notices into dist/ (scripts/notices.mjs, settings in notices.json).
 export default defineConfig({
-  base: "./",
+  base: BASE,
   define: {
     "import.meta.env.VITE_PRODUCT_NAME": JSON.stringify(product.name),
     "import.meta.env.VITE_SOURCE": JSON.stringify(source),
@@ -70,14 +104,15 @@ export default defineConfig({
     "import.meta.env.VITE_MONTHS": JSON.stringify(months),
     "import.meta.env.VITE_INTENTS": JSON.stringify(intents),
   },
-  plugins: [react(), tailwindcss(), fixtureApiForDev(), thirdPartyNotices({ root: import.meta.dirname, settingsFile: path.resolve(import.meta.dirname, "notices.json") })],
+  plugins: [react(), tailwindcss(), fixtureApiForDev(), itsFiles(), thirdPartyNotices({ root: import.meta.dirname, settingsFile: path.resolve(import.meta.dirname, "notices.json") })],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   build: {
     outDir: "dist",
     assetsInlineLimit: 0,
+    modulePreload: false, // itsFiles asks for the scripts
     rolldownOptions: {
       input: { main: path.resolve(import.meta.dirname, "index.html") },
-      output: { codeSplitting: { groups: LIBRARY_CHUNKS } },
+      output: { codeSplitting: { groups: LIBRARY_CHUNKS }, chunkFileNames: LIBRARY_FILES },
     },
   },
 })

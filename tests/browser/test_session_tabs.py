@@ -180,10 +180,10 @@ class SessionTabs(unittest.TestCase):
         self.assertNotEqual(two_last["s"], two_first["s"])
         self.assertNotIn("idh", two_last)
         # What the tabs did in the scenario: as the browser context closes, the popup loses focus and may still send.
-        records = {name: [r["why"] for b in batches for r in b["x"]
-                          if r.get("ty") == SCRIPT["session"]["record"] and r["t"] <= self.script["ended"]]
-                   for name, batches in tabs.items()}
-        self.assertEqual(records, {"one": ["reset"], "two": ["tab"], "popup": []})
+        records = {name: [(r["why"], round(r["t"] - self.script["ended"])) for b in batches for r in b["x"]
+                          if r.get("ty") == SCRIPT["session"]["record"]] for name, batches in tabs.items()}
+        self.assertEqual({name: [why for why, after_ms in made if after_ms <= 0] for name, made in records.items()},
+                         {"one": ["reset"], "two": ["tab"], "popup": []}, f"each with its ms after the end: {records}")
 
 
 if __name__ == "__main__":

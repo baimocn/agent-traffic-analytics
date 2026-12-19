@@ -139,6 +139,10 @@ discards it:
 - AgentCake uses the server middleware's token to check whether the upload came from the same network as the page
   request.
 
+AgentCake's log doesn't hold it either, and neither does the log of the Caddy that AgentCake's Docker Compose file runs.
+Any other web server, proxy or CDN in front of AgentCake has logs of its own, which can hold visitors' addresses. If you
+run your own Caddy, [`SERVER.md`](SERVER.md#install-with-systemd) shows how to leave them out of its log.
+
 The location comes from a city database on the server. This database is DB-IP's IP to City Lite, which is available
 under the CC BY 4.0 license. AgentCake never sends the address to a third party for a lookup.
 

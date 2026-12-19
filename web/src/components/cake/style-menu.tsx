@@ -23,7 +23,7 @@ export function StyleMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" aria-label={`${WORDS.style}: ${WORDS.styles[style]}`}>
+        <Button variant="ghost" size="bar" aria-label={`${WORDS.style}: ${WORDS.styles[style]}`}>
           <Palette aria-hidden /><span className="max-lg:sr-only">{WORDS.style}</span><ChevronDown aria-hidden className="max-lg:hidden" />
         </Button>
       </DropdownMenuTrigger>

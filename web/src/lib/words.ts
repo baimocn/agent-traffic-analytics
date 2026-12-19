@@ -41,8 +41,10 @@ export const WORDS = {
     back: "Back to session list",
     retry: "Try again in a moment.",
   },
-  /** Settings' Delete all data, when the answer says a backup, the database's rewrite or cake.log is left to clean. */
+  /** Settings' Delete all data: its button while the deletion is on its way, and the dialog when the answer says that a
+   *  backup, the database's rewrite or cake.log is left to clean. */
   deleteAll: {
+    pending: "Deleting all data…",
     cleanup: "All sessions are deleted. Some data may still be in the database, a backup or cake.log. Select Delete to finish cleanup.",
   },
   watchReplays: "Watch replays",
@@ -196,6 +198,17 @@ export const WORDS = {
   replayTab: "Tab shown in the replay",
   tabColumn: "Tab",
   reasonsTab: "Tab classified",
+  /** What a page says once a request has gone unanswered for SLOW_MS (src/lib/slow.ts), while it goes on waiting: under
+   *  a loading note or where more was asked for (loading), above data that a new filter will replace (earlier), and
+   *  where a change is on its way, which the page doesn't send again by itself: loaded again, it shows what came of it
+   *  (change); of a deletion, all but whether something is left to clean up, which only the answer says (deletion). */
+  slow: {
+    loading: "This is taking longer than usual. You can keep waiting or try again.",
+    earlier: "The new data is taking longer than usual. This page shows the earlier data until it arrives.",
+    change: "This is taking a while. You can keep waiting, or reload the page to see whether it worked.",
+    deletion: "This is taking a while. The deletion may still be running, so you can keep waiting. If you leave or reload the page, you won't see whether any data is left to clean up.",
+    reload: "Reload page",
+  },
   /** What Crumb's drawing is to a screen reader where it stands for a state. */
   crumb: { loading: "Loading illustration", error: "Error illustration", empty: "Empty state illustration" },
   /** The login page of the dashboard at a web address, its sign-up while no account is set up, the top bar's way out,

@@ -3,7 +3,100 @@
 Every release of AgentCake, newest first. Each release's files and their `SHA256SUMS` are on
 [GitHub Releases](https://github.com/tartini-ai/agent-traffic-analytics/releases).
 
-## 0.6.8 (unreleased)
+## 0.6.8
+
+### The page script on your website
+
+- In Safari, and in the other browsers on iPhones and iPads, which use Safari's engine, the page script could break the
+  website it runs on. Safari lets a page change its address 100 times in 10 seconds, or in 30 seconds before Safari 17.
+  One of the page script's checks used up all 100, once in each new tab, about a second after its first page had loaded.
+  For the rest of those 10 or 30 seconds, the website couldn't change the address itself. On a Next.js website with the
+  App Router, a link that a visitor tapped in that time showed "Application error: a client-side exception has occurred"
+  in place of the page. On a React Router website, the whole website loaded again. Where every link loads a new page,
+  links worked, but a script of the website that changed the address, such as a filter's, failed.
+- The check looks for a setting of Chrome, so it now runs only in browsers with Chrome's engine, such as Chrome and
+  Edge. There it doesn't touch what the website may do, and AgentCake classifies visits as before. Every release since
+  0.4.0 had this problem.
+- When AgentCake takes the page script's uploads but doesn't answer, the website's own uploads in the background, such
+  as analytics beacons and error reports, now go through. Browsers give all scripts of a page 64 KB for such uploads
+  together. The page script could take almost all of it for as long as AgentCake didn't answer, and Chrome and Safari
+  then refused an upload of the website's own larger than about 5 KB. In Safari, and in every browser on iPhones and
+  iPads, the page script now takes half at most until the visitor leaves the page. In Chrome, Edge and Firefox
+  elsewhere, it can still take almost all of it, but gives half of it back after 3 seconds without an answer. Until then,
+  the browser can still refuse a larger upload of the website's own. If the page script took only half from the start,
+  fewer recordings would arrive from agents that close their browser right after a page has loaded.
+- While AgentCake is stopped or answers with an error, the page script now sends one upload at a time until AgentCake
+  takes one, and then the rest. Before, it sent all of them again every few seconds. In a test with a page open for a
+  minute, that was 2.6 MB. Now it is 0.1 MB, as when AgentCake takes every upload.
+- Upgrade if the page script is on your website. It matters most if people open the website in Safari or on an iPhone
+  and it changes its address without loading a new page, as websites made with Next.js or React Router do.
+- If your website has a `Content-Security-Policy`, browsers can block the page script or its uploads until the policy
+  allows AgentCake. [`SERVER.md`](SERVER.md#if-your-site-has-a-content-security-policy) now says what to add, with an
+  example.
+
+### The dashboard on iPhones and while AgentCake is slow
+
+- On some iPhones, the dashboard stayed a blank white page in Safari (reported by email). It now shows at once. From
+  0.4.0 to 0.6.7, AgentCake's page waited for every font in it before it showed anything, with no time limit. In the
+  report, Safari's page also held about 20 fonts named "Inter" that are not AgentCake's, and their loading never ended.
+  The page now waits for no font. It asks for AgentCake's own three fonts as it opens. When one comes after the text
+  shows, the text changes to it and the charts measure their labels again. The three also have names that nothing else
+  uses, so another font named "Inter", for example a browser extension's, can't take their place.
+- The dashboard also no longer waits for AgentCake without a word. When an answer takes longer than 10 seconds, the page
+  says so and offers **Try again**. It keeps waiting meanwhile, so a server that is only slow still opens. Before, a
+  request that was never answered left the page on "Loading AgentCake…" for good, with no way to go on but to reload it.
+- When the page's own files don't come, for example while the server restarts, the page now says what to do, and opens
+  once you reload it. Before, it stayed blank. With 0.6.7 in Safari, it could stay blank even after you reloaded it, and
+  even after an upgrade.
+- While AgentCake is slow, a late answer no longer puts an older value back in Settings, and a second press of **Save**
+  in the setup no longer sends your website's address again. The dialog of **Delete all data** now stays open until
+  AgentCake answers, so that it can say whether any data is left to clean up.
+- Upgrade if you open the dashboard on an iPhone, or at a web address behind a proxy such as Caddy.
+
+### Upgrading from 0.6.7
+
+- `deploy/Caddyfile`, `deploy/cake.service` and the settings stay as they are. With Docker Compose,
+  `deploy/compose.caddyfile` has a new `log` block (see IP addresses in the logs of a server). If you changed that file,
+  make your changes in the new one, and don't copy the old one over it.
+- The page script changes, and your website needs no change: browsers load the new one within 5 minutes after the
+  upgrade.
+- After the upgrade, AgentCake classifies the sessions it already has again, once: a session when you open it, and the
+  others in the background, newest first. While it does, the dashboard may answer more slowly. The classifications stay
+  the same, apart from sessions of the search crawler that the new lists add (see Detection).
+- To go back to 0.6.7, put its program back as SERVER.md's [Upgrading](SERVER.md#upgrading) says. You don't need to
+  restore the backup: 0.6.7 opens the database as 0.6.8 left it, with the visits recorded since the upgrade, and
+  classifies the sessions again.
+
+### Phones and tablets
+
+- On phones and tablets, an agent's name no longer runs past the edge of its row in the lists of sessions on the
+  dashboard and in Session replay. A long name, or the name of a second agent, was cut off or covered the session's
+  timeline. Now a name that doesn't fit moves to the next line, and on a small phone a long name takes two lines.
+- On small phones, the top bar no longer runs past the edge of the screen. With the dashboard at a web address, Log out
+  was out of sight on a phone 320 px wide, and cut off on one 360 px wide in the Cake style. In Settings, a long path to
+  the data folder no longer runs past its card.
+
+### IP addresses in the logs of a server
+
+- AgentCake never stores a visitor's IP address, but its log could hold one. When a client, such as a browser or a port
+  scanner, reset its connection before AgentCake had read the request's headers, AgentCake wrote an error of about 30
+  lines into its log, with the client's IP address. It was a visitor's only where AgentCake faces the internet directly,
+  without Caddy or another proxy in front: behind a proxy, it was the proxy's own. AgentCake now writes nothing when a
+  client goes away, and no line of its log holds a client's address.
+- With Docker Compose, the log of AgentCake's Caddy could hold visitors' addresses too. Caddy writes a line about a
+  request that it can't finish answering: while AgentCake restarts, or when a visitor leaves while the page script
+  loads. AgentCake's Caddy no longer writes such lines. If you run your own Caddy,
+  [`SERVER.md`](SERVER.md#install-with-systemd) shows how to leave the addresses out of its log.
+- Lines written before the upgrade stay in the logs. With Docker Compose, the upgrade deletes them with the old
+  containers.
+
+### Detection
+
+- The lists that ship with AgentCake were built on 2026-12-19. They add one search crawler, ClarityBot, from
+  ai.robots.txt. It belongs to Clarity, an AI search engine (clarity.surf), not to Microsoft Clarity. ChatGPT's key
+  directory has two new keys in place of two that expired. The published addresses of AWS, Google Cloud and iCloud
+  Private Relay changed. When AgentCake classifies the stored sessions again after the upgrade, a session from that
+  crawler is classified with its name.
 
 ### AgentCake's image
 
@@ -14,6 +107,19 @@ Every release of AgentCake, newest first. Each release's files and their `SHA256
   [`SERVER.md`](SERVER.md#agentcakes-image) stays the same: `gh attestation verify` reads the signature from GitHub.
   For images from 0.6.8 on, anything that looks for it on `ghcr.io`, such as `gh attestation verify --bundle-from-oci`,
   finds none.
+
+### Other changes
+
+- In Trends, long labels on the left, such as "2.55 min", were broken in two or cut off at the edge. The chart now
+  leaves them the room they need. The dates and hours under the chart now also show when you pick a date range with
+  sessions after one without any. Before, they were missing until you opened the page again.
+- On Windows, the local page could stay empty, or come without its styles or fonts, when several browsers opened it at
+  the same moment. AgentCake let only five new connections wait there, and Windows refuses any more. It now lets as many
+  wait as the system allows, as it already did for the page script and for the dashboard at a web address.
+- Vite, which builds the local page, is now 8.3.8. In Vite 8.3.0 to 8.3.6, anyone who could reach a development
+  server that was open to the network could run code on that computer (GHSA-p4f5-76q4-ffq7). AgentCake wasn't affected.
+  Vite is used only during development and is in no release file. AgentCake's development server listens on 127.0.0.1
+  only, and it already had a fixed version of Rolldown, the part of Vite that had the fault.
 
 ## 0.6.7
 

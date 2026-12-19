@@ -15,13 +15,13 @@ import { SPEEDS, type ReplayState } from "@/lib/use-replay"
 import { WORDS } from "@/lib/words"
 import { Hint } from "./bits"
 import { Crumb } from "./crumb"
-import { RetryButton } from "./page-state"
+import { RetryButton, SlowNote } from "./page-state"
 
 /** What the stage says when the replay is gone or cut short. */
 const MISSING: Record<ReplayMissing, string> = { freed: WORDS.replayFreed, unreadable: WORDS.replayUnreadable, no_lzma: WORDS.replayNoLzma, dropped: WORDS.replayDropped, none: WORDS.replayNone }
 export const missingText = (missing: ReplayMissing | null) => MISSING[missing ?? "none"]
 
-type StageProps = Pick<ReplayState, "status" | "missing" | "error" | "waiting" | "address" | "mount" | "retry" | "tabs">
+type StageProps = Pick<ReplayState, "status" | "missing" | "error" | "waiting" | "slow" | "address" | "mount" | "retry" | "tabs">
 /** The tab menu's value for following the visitor (a Select's values are text; the tabs are numbers). */
 const FOLLOW = "follow"
 
@@ -40,7 +40,12 @@ export function ReplayStage({ replay }: { replay: StageProps }) {
       </div>
       <div className="relative aspect-video overflow-hidden bg-muted">
         <div ref={replay.mount} className="cake-replay absolute inset-0" />
-        {replay.status === "loading" && <StageNote><Crumb pose="look" className="w-16" label={WORDS.crumb.loading} />{WORDS.replayLoading}</StageNote>}
+        {replay.status === "loading" && (
+          <StageNote>
+            <Crumb pose="look" className="w-16" label={WORDS.crumb.loading} /><span>{WORDS.replayLoading}</span>
+            {replay.slow && <><span>{WORDS.slow.loading}</span><RetryButton onClick={replay.retry} /></>}
+          </StageNote>
+        )}
         {replay.status === "failed" && (
           <StageNote>
             <Crumb pose="oops" className="w-20" label={WORDS.crumb.error} />
@@ -49,7 +54,9 @@ export function ReplayStage({ replay }: { replay: StageProps }) {
           </StageNote>
         )}
         {replay.status === "missing" && <StageNote><Crumb pose="sleep" className="w-20" label={WORDS.crumb.empty} />{missingText(replay.missing)}</StageNote>}
-        {replay.waiting && <Badge variant="tag" className="absolute top-2 right-2">{WORDS.replayWaiting}</Badge>}
+        {replay.status === "ready" && replay.slow
+          ? <div className="absolute inset-x-2 top-2"><SlowNote text={WORDS.slow.loading} onRetry={replay.retry} /></div>
+          : replay.waiting && <Badge variant="tag" className="absolute top-2 right-2">{WORDS.replayWaiting}</Badge>}
       </div>
     </div>
   )

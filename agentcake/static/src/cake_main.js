@@ -137,9 +137,11 @@ function queueDetectors() {
 }
 
 var exited = false
+var left = false // pagehide came: browsers say "hidden" only after it, and what is sent then is the page's last too
 
 // At exit only cheap work: the page is going and the next one is waiting for it.
 function onLeave(why) {
+  left = left || why === 'pagehide'
   if (!exited) {
     exited = true
     step('globals', C.env.atExit)
@@ -149,7 +151,7 @@ function onLeave(why) {
     C.push('x', { t: C.now(), ty: 'leave', why: why })
   }
   C.session.save()
-  C.flush('exit')
+  C.flush('exit', left)
 }
 
 function stop() {
@@ -195,11 +197,11 @@ function begin() {
   })
   C.listen(document, 'visibilitychange', function () {
     if (document.visibilityState === 'hidden') onLeave('hidden')
-    else exited = false
+    else exited = left = false
   })
   C.listen(window, 'pageshow', function (e) {
     if (!e.persisted) return
-    exited = false // back from the back-forward cache: recording goes on, the next exit is a new one
+    exited = left = false // back from the back-forward cache: recording goes on, the next exit is a new one
     C.push('x', { t: C.now(), ty: 'pageshow', persisted: true })
   })
   // The replay's first snapshot in a task of its own, right after this one. rrweb first, then the DOM watch: rrweb

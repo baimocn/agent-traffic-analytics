@@ -108,7 +108,7 @@ export class ReplayEngine {
     const at = this.drawing?.pausedAt(shown, stop, this.limit()) ?? shown
     this.wantPlaying = this.pressed = false
     this.ending++
-    this.moment.waiting(false)
+    if (!this.moving) this.moment.waiting(null)
     if (this.clock) this.drawing?.freezeAt(at, this.endMs)
     this.halt(at)
     this.o.on.playing(false)
@@ -148,7 +148,7 @@ export class ReplayEngine {
   }
 
   destroy() {
-    this.moment.waiting(false)
+    this.moment.waiting(null)
     this.destroyed = true
     this.clock = null
     cancelAnimationFrame(this.frame)
@@ -165,7 +165,7 @@ export class ReplayEngine {
     this.pressed = false
     this.wantPlaying = play
     this.endsPastLast = endsPastLast
-    this.moment.waiting(false)
+    this.moment.waiting("move")
     // the clock stands at the moment asked for, and rrweb stops drawing the moments it leaves (its page's animations too)
     this.drawing?.rest()
     this.halt(target)
@@ -181,6 +181,7 @@ export class ReplayEngine {
     }
     if (mine !== this.seeks || !this.replayer || this.destroyed) return
     this.moving = false
+    this.moment.waiting(null)
     if (this.pressed && this.feed.complete && target >= this.endAt()) return this.playPast(target)
     const atEnd = this.endsPastLast && this.feed.complete && target >= this.endMs
     if (this.wantPlaying && atEnd) return this.endJump(target, mine)
@@ -282,11 +283,11 @@ export class ReplayEngine {
   private hold(at: number) {
     this.stand(at)
     this.moment.show(at)
-    this.moment.waiting(true)
+    this.moment.waiting("next")
     const mine = this.seeks // a move since wins
     this.ask(this.feed.handedOver).then(afterAdded).then(() => {
       if (mine !== this.seeks || this.destroyed) return
-      this.moment.waiting(false)
+      this.moment.waiting(null)
       this.land(at)
       this.moment.show(at)
     }, (error: unknown) => { if (mine === this.seeks && !this.destroyed) this.fail(error) })
@@ -296,7 +297,7 @@ export class ReplayEngine {
   private fail(error: unknown) {
     this.moving = false
     this.wantPlaying = false
-    this.moment.waiting(false)
+    this.moment.waiting(null)
     this.stand(this.playhead())
     this.o.on.failed(error)
   }

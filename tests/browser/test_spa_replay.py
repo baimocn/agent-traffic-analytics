@@ -28,7 +28,7 @@ import unittest
 import urllib.parse
 import urllib.request
 
-from . import harness
+from . import collector, harness
 import cake_home  # noqa: E402  (tests/ is on the path when the suite runs)
 from agentcake import config, register, server, store  # noqa: E402
 from agentcake.api import periods  # noqa: E402
@@ -126,7 +126,7 @@ class SpaServer:
                 self.send_header("Content-Length", "0")
                 self.end_headers()
 
-        self.server = http.server.ThreadingHTTPServer((LOOPBACK, 0), Handler)
+        self.server = collector.site_server.Server((LOOPBACK, 0), Handler)
         self.server.daemon_threads = True
         self.host = f"{LOOPBACK}:{self.server.server_port}"
         self.url = f"http://{self.host}"

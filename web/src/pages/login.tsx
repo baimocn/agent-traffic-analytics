@@ -22,6 +22,7 @@ import { api, asApiError, loggedIn, onLoginLost, useApi, type ApiError, type Api
 import type { LoginState } from "@/data/types"
 import type { RegistrationRules } from "@/lib/registration"
 import { PRODUCT_NAME } from "@/lib/product"
+import { useSlow } from "@/lib/slow"
 import { WORDS } from "@/lib/words"
 
 /** GET /api/login on the local page, which has no login. */
@@ -57,13 +58,19 @@ const out = (outcome: LoginOutcome, creating = false): Gate => ({ at: "out", out
 const leaving = (gate: Gate | null) => (gate?.at === "in" && gate.leaving) || gate?.at === "failed"
 
 /** What the shell around the pages takes from the gate: whether anything may be asked (open), what to show in the
- *  pages' place (the login page or what failed; null: the pages), "Log out" (null: no login to end), and whether the
- *  sign-up already asked for the registration in this page (registrationAsked: the registration card doesn't ask
- *  again until the page is opened again). */
-export type LoginView = { open: boolean; shown: ReactNode; logOut: { logOut: () => void; leaving: boolean } | null; registrationAsked: boolean }
+ *  pages' place (the login page or what failed; null: the pages), the first answer while it is on its way (first: for
+ *  the pages' loading note, pages/register.tsx), "Log out" (null: no login to end), whether one takes long (slowOut),
+ *  and whether the sign-up already asked for the registration in this page (registrationAsked: the registration card
+ *  doesn't ask again until the page is opened again). */
+export type LoginView = {
+  open: boolean; shown: ReactNode; first: Pick<ApiState<LoginState>, "slow" | "retry">
+  logOut: { logOut: () => void; leaving: boolean } | null; slowOut: boolean; registrationAsked: boolean
+}
 
 /** Open with nothing shown and no "Log out" without a gate, as the local page. */
-const View = createContext<LoginView>({ open: true, shown: null, logOut: null, registrationAsked: false })
+const View = createContext<LoginView>({
+  open: true, shown: null, first: { slow: false, retry: () => undefined }, logOut: null, slowOut: false, registrationAsked: false,
+})
 
 export const useLoginView = () => useContext(View)
 
@@ -123,13 +130,16 @@ function AskingGate({ children }: { children: ReactNode }) {
     api.logOut().then(() => setNow((was) => (leaving(was) ? out({ state: "ready" }) : was)), (e: unknown) => setNow((was) =>
       leaving(was) ? { at: "failed", title: WORDS.login.logOutFailed, error: asApiError(e), retry: logOut, busy: false } : was))
   }
+  const slowOut = useSlow((gate.at === "in" && gate.leaving) || (gate.at === "failed" && gate.busy))
   const view: LoginView = {
     open: gate.at === "local" || gate.at === "in",
     shown: gate.at === "out" ? <LoginCard outcome={gate.outcome} onLogIn={logIn} creating={gate.creating} onCreate={create} reset={reset} />
       : gate.at === "signing_up" ? <RegisterCard account rules={gate.rules} outcome={gate.outcome} onCreate={signUp(gate.rules)} onContinue={() => setNow({ at: "in", leaving: false })} />
         : gate.at === "failed" ? <PageError title={gate.title} message={gate.error.message} onRetry={gate.retry} retrying={gate.busy} />
           : null,
+    first: asked,
     logOut: gate.at === "in" ? { logOut, leaving: gate.leaving } : null,
+    slowOut,
     registrationAsked,
   }
   return <View.Provider value={view}>{children}</View.Provider>

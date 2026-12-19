@@ -16,9 +16,9 @@ collector still stores the replay of a version 1 batch, as long as it reads the 
 | Body | One batch (below) as UTF-8 JSON. When the URL has `?z=gzip`, the body is that JSON gzip-compressed. |
 | `Content-Type` | `text/plain`, so a cross-origin upload is a CORS simple request (no preflight). |
 | Credentials | `credentials: 'omit'`: the browser sends no cookie, even when AgentCake is on the site's own origin. |
-| Keepalive | A body that fits the keepalive budget (`CFG.batch.keepalive_max_bytes`, 60,000 bytes; the Fetch spec allows 64 KiB of keepalive bodies in flight per page) is sent with `keepalive: true` and survives the page being left. |
+| Keepalive | A body that fits the keepalive budget is sent with `keepalive: true` and survives the page being left. The Fetch spec allows a page 64 KiB of keepalive bodies in flight, the website's own included. Until the page is left, cake.js's take at most `CFG.batch.keepalive_open_bytes` (32,768) together, half of that, so that the website's own uploads have the other half when AgentCake doesn't answer. From the page's `pagehide` on, they take at most `CFG.batch.keepalive_max_bytes` (60,000; before 0.6.8 at any time). In Blink and Gecko (`CFG.batch.keepalive_borrow_vendors`), bodies may borrow the rest up to that limit from the start, so that the page's first snapshot is more likely to arrive when a script closes the browser right after the page has loaded. When one of them isn't answered within `CFG.batch.keepalive_borrow_ms` (3 s from the start of the upload, so a slow connection can exceed it too), cake.js cancels all that borrowed, which gives their bytes back to the page, and sends them again without `keepalive`; nothing more borrows on that page. Nothing does on a page that begins with a batch that the tab's page before it parked, nor in WebKit, which keeps a cancelled body's bytes. A body that doesn't fit goes without `keepalive`. If the page is left before it is answered, cake.js sends it once more, with `keepalive`, while the budget lasts. |
 | Compression | Batches of at least `CFG.batch.compress_min_bytes` (2,048) JSON characters are gzipped when the browser has `CompressionStream`, except at exit (see "When records are made and batches are sent"). |
-| Answer | Any 2xx means accepted: AgentCake answers 204, also to a batch it has already (see "Delivery"). 408, 429 and 5xx (`CFG.batch.retry_statuses`) mean "try later": cake.js keeps the batch and sends it again. Any other answer is final: the batch is dropped. cake's final answers: 400 for a body it cannot read (or a version 1 batch without `pv` and `seq`, or an unknown `v`), 403 for another site's key, 413 for a body that is or unzips too large, or holds more records than cake's per-upload limit (`max_events_per_post`). |
+| Answer | Any 2xx means accepted: AgentCake answers 204, also to a batch it has already (see "Delivery"). 408, 429 and 5xx (`CFG.batch.retry_statuses`) mean "try later": cake.js keeps the batch and sends it again, as it does without an answer (see "When records are made and batches are sent"). Any other answer is final: the batch is dropped. cake's final answers: 400 for a body it cannot read (or a version 1 batch without `pv` and `seq`, or an unknown `v`), 403 for another site's key, 413 for a body that is or unzips too large, or holds more records than cake's per-upload limit (`max_events_per_post`). |
 | CORS | When AgentCake is not on the page's origin, the answer needs `Access-Control-Allow-Origin` for cake.js to read its status: the public listener answers with the request's own Origin (when it is a well-formed origin) and `Vary: Origin`, the local listener with `*`. Without it the upload still arrives, but cake.js counts it as failed and sends it again (the copy is dropped by the collector, see "Delivery"). |
 
 The collector must accept both a plain and a gzip body, limit the body as sent (AgentCake's per-POST limit,
@@ -103,7 +103,7 @@ Every record has `t` and `ty`.
 | `session` | a new session began on this page (see "Sessions"), its first record | `why`: `idle` (`CFG.session.idle_ms` without activity), `max` (the session lasted `CFG.session.max_ms`), `reset` (the site called `window.cake.reset()` on this page) or `tab` (another tab began the browser's next session while this tab's had not ended: its `reset()`, or two tabs that began one at the same moment; or the session was gone from `localStorage`: another tab's `stop()` or `reset()` removed it); the source fields of the page as it is now (`rd`, `utm`, `ck`, `lang`, `tzo`, as in `page`). |
 | `env` | once per page view, after the load event, made in three idle tasks | `env`: webdriver and its property descriptor, navigator's own properties, user agent and `userAgentData` (brands, platform, mobile), languages, platform, cores, memory, plugin and MIME type counts, PDF viewer, `doNotTrack`, touch points, screen, window and viewport sizes, pixel ratio, time zone and offset, WebGL vendor and renderer, notification permission, `window.chrome` (type, runtime, keys), focus, visibility, history length, the referring domain (`referringDomain`; before 0.4.2 `referrer`, the whole address), `any-pointer`, `any-hover`, colour scheme, connection RTT, `window.external`, `eval` source length, `typeof process`. |
 | `auto` | with `env` | `globalsAtLoad` (automation globals: BotD's distinctive properties found as `botdprop_<kind>`, `selenium_cdc`, `playwright_globals`, `puppeteer_globals`, `exposed_installed` (functions marked by Playwright's `exposeFunction`), `unnamed_native_globals` (nameless native functions, as CDP bindings leave them)), `errorStack` (a stack trace made in cake.js), `docInterception` (the navigation entry's `nextHopProtocol`, `transferSize`, `deliveryType`, `workerStart`, and `intercepted`: no network hop, no service worker, yet bytes transferred). |
-| `frames` | once per tab session, when the browser is idle, on the first page view that gets that far (`cake_frames` in `sessionStorage` remembers it) | `iframeSharesRealm` (a fresh hidden frame's `Navigator` is this window's); `ipcFlooding`: of `CFG.env.frame_history_writes` (300) history writes in that frame, how many went through (`applied`), the error that stopped them (`error`) and whether all 300 did (`all300`: Chrome's IPC flooding protection is off, as Puppeteer and Playwright launch it); the writes go in bursts of `CFG.env.frame_burst_writes` every `frame_burst_gap_ms`, `longest_burst_ms` is the longest burst. |
+| `frames` | once per tab session, when the browser is idle, on the first page view that gets that far (`cake_frames` in `sessionStorage` remembers it) | `iframeSharesRealm` (a fresh hidden frame's `Navigator` is this window's); `ipcFlooding`, only from a browser built on Blink (Chrome, Edge and others; before 0.6.8 from every browser, which in Safari used up the 100 writes in 10 seconds that a page and its frames share, so the site's own `history.pushState` threw): of `CFG.env.frame_history_writes` (300) history writes in that frame, how many went through (`applied`), the error that stopped them (`error`) and whether all 300 did (`all300`: Chrome's IPC flooding protection is off, as Puppeteer and Playwright launch it); the writes go in bursts of `CFG.env.frame_burst_writes` every `frame_burst_gap_ms`, `longest_burst_ms` is the longest burst. |
 | `cdp` | after the CDP probe (up to `CFG.env.cdp_rounds` rounds, `CFG.env.cdp_round_ms` apart, stopping at the first sign; each round logs in a hidden frame of its own, made and removed within the round) | `runtimeEnableLeak`: `rounds`; per logged error, how often `Error.prepareStackTrace` ran for it (`prepareStackTraceCount`), its `name` was read (`nameGetterCount`) and its `stack` was read (`stackLookupCount`); `firstHitRound` (null when never); `console`: `frame` (the rounds logged in their own frames, which no page script reaches) or `none` (no frame could be used, as on a page with a sandbox policy; no round ran, and `error` names why). Records without `console` come from cake.js before 2026-11-16, which logged through the page's own console. Chromium 1228 driven by Playwright: 1 formatting and 2 name reads per round. |
 | `probes` | when every asynchronous probe has answered (each within `CFG.probes.timeout_ms`), or at exit with what has | `permissions` (notification permission vs Permissions API), `workerConsistency` (navigator facts in a worker that differ), `nativeTampering` (getters and methods that are not native any more), `uaFullVersion` (high-entropy client hints), `mediaDevices` (device count per kind, no labels), `fonts` (installed or not, for `CFG.probes.fonts`), `systemFontNames` (`disagree`, `agree` or `unknown`: whether the browser maps a system font name only Apple's systems map while its user agent and platform name another system; only this answer is sent), `pending` (probes that had not answered). A probe that failed has `{error}`. |
 | `botd` | when BotD has run | `result` (`{bot, botKind}`), `detections` (per detector), or `error`. |
@@ -208,19 +208,28 @@ Batches go:
 - every interval (`timer`): `CFG.batch.interval_min_ms` (2 s), doubled (`interval_growth`) after each interval with
   nothing to send, up to `interval_max_ms` (10 s), back to 2 s once there is data;
 - as soon as the buffer holds `CFG.batch.max_bytes` (51,200 JSON characters) (`size`);
-- when the page is hidden or left (`exit`): plain JSON with keepalive while the budget lasts. Batches that do not fit,
-  and any batch too big for keepalive at other times, are first parked in `sessionStorage` (`cake_pending`, at most
-  `CFG.batch.pending_max_bytes`) and taken out once AgentCake has answered; the tab's next page sends what is still
-  parked.
+- when the page is hidden or left (`exit`): plain JSON, with keepalive while the budget lasts. What doesn't fit goes like
+  any other batch when the page is only hidden, gzipped if the browser can.
+
+A batch that can't go with keepalive is first parked in `sessionStorage` (`cake_pending`, at most
+`CFG.batch.pending_max_bytes`) and taken out once AgentCake has answered; the tab's next page sends what is still parked.
+As the page is left, such a batch is only parked: the browser would end its upload with the page. A browser can also end
+a hidden page without `pagehide`, as a phone's does when it needs the memory. An upload without keepalive that is still
+on its way then ends with the page, and its parked copy goes if the visitor comes back to the tab.
+
+A batch that AgentCake doesn't take is parked too. Parked batches go again after the page's load and at every interval.
+Until AgentCake has taken an upload of this page, and again after one that it didn't take, only one goes at a time, each
+in its turn, and at an interval only when there are no new records to send (before 0.6.8: all of them, each time). Once
+AgentCake has taken the page's first upload, those of the tab's earlier pages follow at once.
 
 ## Delivery
 
-- **A batch can arrive more than once** (a parked copy sent again, an answer cake.js could not read). The collector
-  keeps one copy per **`(s, pv, seq)`**. The page view id is part of the key because two tabs can still send the same
-  tab session id `s`, each with its own numbering: a tab copied from one whose page had just been left (a copy of a
-  live page takes a new `s`, see `w`), or tabs under a cake.js before 0.6.2. AgentCake keeps each record with its page
-  view, and each stream of a tab session up to its limit (`max_events_per_session`); later records are counted, not
-  kept.
+- **A batch can arrive more than once** (a parked copy sent again, an upload cancelled after it had arrived, an answer
+  cake.js could not read). The collector keeps one copy per **`(s, pv, seq)`**. The page view id is part of the key
+  because two tabs can still send the same tab session id `s`, each with its own numbering: a tab copied from one whose
+  page had just been left (a copy of a live page takes a new `s`, see `w`), or tabs under a cake.js before 0.6.2.
+  AgentCake keeps each record with its page view, and each stream of a tab session up to its limit
+  (`max_events_per_session`); later records are counted, not kept.
 - Batches can arrive out of order; records carry their own times (`t`, rrweb's `timestamp`).
 - A page view's numbers have no gaps unless batches were lost (`dr.b` counts batches cake.js could not keep).
 
@@ -231,7 +240,8 @@ Batches go:
 | Records per page view, per stream (`CFG.limits.records_per_page`) | `e` 100,000, `r` 200,000, `x` 5,000 | Not sent; counted in `dr`. |
 | One record (`CFG.batch.max_record_bytes`) | 4,194,304 JSON characters | Not sent; counted in `dr`. |
 | One batch (`CFG.batch.max_bytes`) | 51,200 JSON characters | A new batch starts; one bigger record goes alone. |
-| Keepalive body (`CFG.batch.keepalive_max_bytes`) | 60,000 bytes | Sent without keepalive, after parking a copy. |
+| Keepalive bodies in flight together, until the page is left (`CFG.batch.keepalive_open_bytes`) | 32,768 bytes | In Blink and Gecko, sent with keepalive up to the next limit while it may borrow (see "Keepalive" above). Otherwise sent without keepalive, after parking a copy. |
+| The same as the page is left, and with what is borrowed (`CFG.batch.keepalive_max_bytes`) | 60,000 bytes | As the page is left, only parked (`dr.b` when it can't be); else as in the row above. |
 | Parked batches (`CFG.batch.pending_max_bytes`) | 1,048,576 JSON characters | The batch is not parked (`dr.b` when it is then lost). |
 
 ## Sessions

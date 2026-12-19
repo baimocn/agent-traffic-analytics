@@ -52,7 +52,7 @@ export const EXAMPLE_SITE = "https://shop.example.com/"
 /** The replay stage and its controls as they look with no player behind them (the session page plays for real). */
 
 export function stillReplay(address: string, status: ReplayState["status"]): ReplayState {
-  return { status, missing: "freed", error: null, timeMs: 52000, playing: false, waiting: false, noPage: false, speed: 1, address, mount: nothing,
+  return { status, missing: "freed", error: null, timeMs: 52000, playing: false, waiting: false, slow: false, noPage: false, speed: 1, address, mount: nothing,
     play: nothing, pause: nothing, seek: nothing, setSpeed: nothing, jumpTo: nothing, nextHandoff: 80000, jumpToHandoff: nothing, retry: nothing }
 }
 

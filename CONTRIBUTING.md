@@ -59,7 +59,8 @@ text without naming its encoding. On Windows such text uses the system's code pa
 other warnings shown, as unittest shows them without a `-W` option. `CAKE_HOME` points the tests at an empty scratch
 folder. The tests fail when it is not set or points at `~/.cake`, so they never read or change your own AgentCake
 data. The browser tests run when `web/node_modules/playwright-core` is there (or `CAKE_PLAYWRIGHT` names another
-copy), and say why they are skipped otherwise. For a change to the local pages, also run, in `web/`:
+copy), and say why they are skipped otherwise. They open Chromium; `tests/browser/dashboard_matrix.py` opens the
+dashboard in Firefox and WebKit too, and as phones show it. For a change to the local pages, also run, in `web/`:
 
 ```sh
 npm ci --ignore-scripts

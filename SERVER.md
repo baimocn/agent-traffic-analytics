@@ -230,7 +230,8 @@ With the dashboard at a web address, doctor also checks the dashboard. For these
 Replace the subdomain and site key with your own. Add the script tag to the head of every page, just before `</head>`.
 If your site asks visitors for consent, load the script only after a visitor agrees to analytics.
 
-For platform-specific instructions, see [Where to add the script tag](#where-to-add-the-script-tag). You don't need to
+For platform-specific instructions, see [Where to add the script tag](#where-to-add-the-script-tag). If your site has a
+`Content-Security-Policy`, [allow AgentCake in it](#if-your-site-has-a-content-security-policy). You don't need to
 change anything else on your website, such as its hosting, load balancer, or CDN.
 
 ### 8. Open the dashboard
@@ -439,8 +440,8 @@ options turn off Caddy's admin endpoint with `admin off`, a reload can't reach C
 instead.
 
 Global options apply to every site of the same Caddy, so AgentCake's file has none, and your Caddy keeps its own. With
-Docker Compose, AgentCake's own Caddy has three, in `deploy/compose.caddyfile`. Add one to your global options, in a
-`timeouts` block of their `servers` block, only if you want it for all your sites:
+Docker Compose, AgentCake's own Caddy has three timeouts and a `log` block, in `deploy/compose.caddyfile`. Add a timeout
+to your global options, in a `timeouts` block of their `servers` block, only if you want it for all your sites:
 
 - `read_header 1m`: Caddy closes a connection whose request headers take more than a minute to arrive, over HTTP/1.1
   and HTTP/2. This is Caddy's default.
@@ -450,6 +451,23 @@ Docker Compose, AgentCake's own Caddy has three, in `deploy/compose.caddyfile`. 
   alone. If a site of yours takes requests whose body can last more than a minute, such as large uploads or streams,
   set it to the longest time those requests need instead.
 - `idle 5m`: Caddy closes a connection that waits 5 minutes for its next request. This is Caddy's default.
+
+The `log` block keeps visitors' IP addresses out of Caddy's log. AgentCake's site has no access log, but Caddy also
+writes a line about a request that it can't finish answering: while AgentCake restarts, or when a visitor leaves while
+the page script loads. That line holds the visitor's IP address. With the block, Caddy writes no such line for any of
+your sites. It also writes no line about a program behind your sites that it can't reach, or about the health checks of
+such a program (`health_uri`). Your access logs stay the same. If you want that, add the block to your global options:
+
+```
+{
+	log {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+}
+```
+
+If your global options already have a `log` block without a name, or one with the name `default`, add only the
+`exclude` line to it. If they have other `log` blocks too, add the line to each of them that has no `include` line.
 
 If you decide not to add AgentCake's site, delete `/etc/caddy/agentcake.caddyfile` after you put your Caddyfile back:
 a pattern such as `*.caddyfile` would still import it.
@@ -929,6 +947,60 @@ If your site has sign-in, it can have each signed-in visitor counted once across
 `window.cake.identify(user.id)` after they sign in, with an internal ID that is hard to guess (not an e-mail address or
 a number that counts up), and `window.cake.reset()` when they sign out. The browser sends only a SHA-256 hash of your
 site key and the ID ([`PRIVACY.md`](PRIVACY.md), "Counting a signed-in visitor once").
+
+### If your site has a Content-Security-Policy
+
+Some sites tell browsers where their pages may load scripts from and send data to. They do it with a
+`Content-Security-Policy` response header, or with a `<meta http-equiv="Content-Security-Policy">` tag. If such a policy
+limits scripts or connections and doesn't allow AgentCake, browsers block the page script or its uploads, and no visit
+arrives. Only the browser's console says so: `agentcake doctor` doesn't check the policy.
+
+Add AgentCake to these directives, where your policy has them:
+
+| Directive | Add | What it's for |
+|---|---|---|
+| `script-src`, and `script-src-elem` if your policy has one | `https://cake.example.com` | Loading the page script |
+| `connect-src` | `https://cake.example.com` | Sending the visits to AgentCake |
+| `worker-src` | `blob:` | One check for automated browsers, which the page script runs in a worker. This one is optional. Without it, AgentCake skips the check, and browsers report one blocked worker for each page view. |
+
+For example, this policy allows a site's own files and AgentCake:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self' https://cake.example.com; connect-src 'self' https://cake.example.com; worker-src 'self' blob:
+```
+
+Replace the subdomain with your own, and keep everything else that your policy allows. If your policy doesn't have one
+of these directives, look for a `default-src` in it first:
+
+- If your policy has a `default-src`, browsers use that in place of a missing `script-src` or `connect-src`. Add the
+  missing directive with everything that `default-src` allows, and then AgentCake.
+- If your policy has no `default-src` either, don't add a missing `script-src` or `connect-src`. Browsers limit nothing
+  in its place, so it doesn't block AgentCake. If you add it, they block every script or request of your own site that
+  it doesn't list. Still add AgentCake to the directives that your policy has.
+- In place of a missing `worker-src`, browsers use `child-src`, then `script-src`, and then `default-src`. You can leave
+  `worker-src` out, because the check is optional. If you add it, list where your site's own workers load from, such as
+  `'self'`, and then `blob:`. If your policy has none of the four, don't add it.
+
+`blob:` lets any script that already runs on your page start a worker from code that it puts together itself. If your
+policy should prevent that, leave `blob:` out.
+
+Also check the following:
+
+- If a page has several policies, such as a header and a `<meta>` tag, browsers apply all of them. Go through these
+  steps for each policy by itself. Leave a policy as it is if it has no `default-src` and none of the directives in the
+  table, such as one with only `frame-ancestors`.
+- If your policy allows scripts by a nonce, give the script tag the nonce too: `nonce="…"`. Your server makes a new one
+  for each response, so have it fill in the value, and never write a fixed one. With `'strict-dynamic'`, the tag needs
+  the nonce, because browsers then ignore the addresses in `script-src`. If such a policy has only hashes, add the tag
+  from a script that the policy already allows.
+- With the path option, the page script and its uploads are on your own site. Use `'self'` in place of
+  `https://cake.example.com`.
+- With `require-trusted-types-for 'script'`, browsers block the optional check all the same. Everything else works.
+- The page script loads no images, styles, fonts or frames, so you don't need to change the directives for them.
+
+To try a new policy first, send it as a `Content-Security-Policy-Report-Only` response header. Browsers then block
+nothing because of it, and write what it would block to the console. In a `<meta>` tag, they ignore it. Do this on a
+test copy of your site that doesn't have the old policy, because browsers still apply that one.
 
 ## A path of your own site (advanced)
 
@@ -1612,11 +1684,15 @@ A newer AgentCake brings an older database up to date when it opens it. The way 
 with the backup, not the previous program alone. Restore the backup before the previous program starts, as
 [Backups](#backups) says.
 
-Back from 0.6.7 to 0.6.6, you don't need to restore the backup: 0.6.6 opens the database as 0.6.7 left it, with the
-visits recorded since, and classifies the sessions again. As it does, it needs as much memory as it always did: a long
-session, such as one recorded while 0.6.7 ran, can make it restart again and again. With systemd, also leave Caddy as it
-is: 0.6.6 works behind 0.6.7's site, and 0.6.6's `deploy/Caddyfile` begins with global options, which Caddy can't load
-after those at the top of `/etc/caddy/Caddyfile`.
+Back from 0.6.8 to 0.6.7, you don't need to restore the backup: 0.6.7 opens the database as 0.6.8 left it, with the
+visits recorded since, and classifies the sessions again. With systemd, also leave Caddy and `cake.service` as they
+are: both releases have the same `deploy/Caddyfile` and `deploy/cake.service`.
+
+Back from 0.6.8 or 0.6.7 to 0.6.6, you don't need to restore the backup: 0.6.6 opens the database as the newer release
+left it, with the visits recorded since, and classifies the sessions again. As it does, it needs as much memory as it
+always did: a long session, such as one recorded while the newer release ran, can make it restart again and again. With
+systemd, also leave Caddy as it is: 0.6.6 works behind the newer release's site, and 0.6.6's `deploy/Caddyfile` begins
+with global options, which Caddy can't load after those at the top of `/etc/caddy/Caddyfile`.
 
 - With systemd, stop the service, and restore the backup. Then put the previous program back: move `/opt/cake/app` aside
   and `/opt/cake/app-<old version>` back to its place, or install the previous wheel in the virtual environment. If you

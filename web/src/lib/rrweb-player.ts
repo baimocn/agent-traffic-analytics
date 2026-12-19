@@ -3,6 +3,7 @@
 // visit shares one load. The script is rrweb-player's UMD build, which puts `rrwebPlayer` on window. Only what the
 // replay page uses is typed here; rrweb's own docs cover the rest (github.com/rrweb-io/rrweb, packages/rrweb-player).
 import type { ReplayEvent } from "@/data/types"
+import { resendable, type Resendable } from "./resend"
 
 /** Relative to the page, like the API (api/…), so the pages work under any path. */
 const SCRIPT = "static/rrweb-player.umd.cjs"
@@ -57,23 +58,53 @@ export type Player = {
 }
 type PlayerClass = new (options: { target: HTMLElement; props: PlayerProps }) => Player
 
-let loading: Promise<PlayerClass> | null = null
+const player = () => (window as Window & { rrwebPlayer?: { Player?: PlayerClass } }).rrwebPlayer?.Player
+let loading: Resendable<PlayerClass> | null = null
+let styles: HTMLLinkElement | null = null, styled = false // the stylesheet last asked for; whether it is in
+let tries = 0
+let arrived = () => {} // a file is in, whichever try asked for it: the last one may have them both now
 
-/** rrweb-player's class, once its script and stylesheet are in. A failed load can be tried again. */
-export function loadPlayer(): Promise<PlayerClass> {
-  loading ??= new Promise<PlayerClass>((resolve, reject) => {
-    const styles = Object.assign(document.createElement("link"), { rel: "stylesheet", href: STYLES })
-    // First in <head>, so the theme's rules for the player (index.css, "Replay player") come later and win.
-    document.head.prepend(styles)
-    const script = Object.assign(document.createElement("script"), { src: SCRIPT, async: true })
-    const fail = () => { loading = null; script.remove(); styles.remove(); reject(new Error("The replay player didn't load. Reload the page to try again.")) }
-    script.onerror = fail
-    script.onload = () => {
-      const Player = (window as Window & { rrwebPlayer?: { Player?: PlayerClass } }).rrwebPlayer?.Player
-      if (Player) resolve(Player)
-      else fail()
+/** Adds to the page whichever of the two files isn't in yet. A browser gives a second request for an address it still
+ *  waits for to the first, so each try after the first has an address of its own (the server reads only the file's
+ *  name). A script can't be called back: the one that comes may be an earlier try's. A replay whose stylesheet fails
+ *  plays without it (a content blocker can forbid it for good). */
+const load = () => new Promise<PlayerClass>((resolve, reject) => {
+  const again = tries++ ? `?try=${tries}` : ""
+  let unstyled = false // this try's stylesheet failed
+  const ready = () => { const Player = player(); if (Player && (styled || unstyled)) resolve(Player) }
+  const failed = () => reject(new Error("The replay player didn't load. Reload the page to try again."))
+  arrived = ready
+  if (!styled) {
+    styles?.remove()
+    // It applies to nothing (media) until it is in: while one that applies to the page is on its way, Safari draws
+    // nothing new on the page, not even that this takes long. Then the sheet's own list says that it applies: at another
+    // `media` of the link's, Safari asks for the file again.
+    const link = styles = Object.assign(document.createElement("link"), { rel: "stylesheet", href: STYLES + again, media: "not all" })
+    link.onload = () => {
+      if (link.sheet) link.sheet.media.mediaText = "all"
+      styled ||= link.isConnected
+      arrived()
     }
-    document.head.append(script)
-  })
-  return loading
+    link.onerror = () => { unstyled = true; ready() }
+    // First in <head>, so the theme's rules for the player (index.css, "Replay player") come later and win.
+    document.head.prepend(link)
+  }
+  if (!player()) {
+    const settled = () => (player() ? arrived() : failed())
+    document.head.append(Object.assign(document.createElement("script"), { src: SCRIPT + again, async: true, onload: settled, onerror: settled }))
+  }
+  ready()
+})
+
+/** rrweb-player's class, once its script and stylesheet are in, or the stylesheet failed: the next replay then asks for
+ *  that again. A failed load can be tried again. */
+export function loadPlayer(): Promise<PlayerClass> {
+  if (!loading) {
+    loading = resendable(load)
+    loading.answer.then(() => { if (!styled) loading = null }, () => { loading = null })
+  }
+  return loading.answer
 }
+
+/** Asks again for those of the player's files that are still on their way. */
+export const reloadPlayer = () => loading?.resend()
