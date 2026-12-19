@@ -352,7 +352,9 @@ owner can confirm the shop's pages only once they know what the pages are for, s
    as they are, with none set.
 
 If the server doesn't have Docker, include its installation in your plan. For the steps, see
-[Docker's installation guide](https://docs.docker.com/engine/install/).
+[Docker's installation guide](https://docs.docker.com/engine/install/). If the server already runs AgentCake with
+systemd, AgentCake needs no Docker there: leave Docker out of your plan. To see how AgentCake runs on an existing
+server, use the two commands in [Set up the server](#set-up-the-server) before you write your plan.
 
 #### Costs
 
@@ -675,12 +677,32 @@ make any changes.**
 
 Use the site owner's language in your updates.
 
-If the server already runs an AgentCake from before this guide's version, as the name of the release folder that
-`docker compose ls` shows can tell, upgrade it, with either option, only with a plan that says so: if your approved
-plan doesn't, send the site owner a new plan that does, with the Likely intent part that step 4 gives an upgrade,
-and wait for their approval. Then upgrade it as
-[Upgrading](SERVER.md#upgrading) says, come back here, and go on with your plan,
-[Set the shop's pages](#set-the-shops-pages) included, and then with steps 6 and 7.
+An existing server might already run AgentCake, with Docker Compose or with systemd. To find out, run both of these
+commands, each through `ssh <server>`. They change nothing:
+
+| How AgentCake runs | Command | What it shows |
+|---|---|---|
+| Docker Compose | `docker compose ls` | The project `agentcake`. The name of its release folder has the version. |
+| systemd | `systemctl cat cake` | `cake.service`. Its last `ExecStart` line starts AgentCake. The same line with `--version` in place of `serve` prints the version. |
+
+On a server without Docker, the first command fails. Run the second one too: AgentCake might run there with systemd.
+
+With systemd, AgentCake needs no Docker: don't install it, and don't start AgentCake with Docker Compose next to the
+service. Where this guide runs an `agentcake` command on the server, use the full command of
+[Install with systemd](SERVER.md#install-with-systemd) in its place:
+`sudo -u cake env CAKE_HOME=/var/lib/cake python3 -I /opt/cake/app/agentcake/__main__.py`. If the service starts
+AgentCake from a virtual environment, the command is
+`sudo -u cake env CAKE_HOME=/var/lib/cake /opt/cake/venv/bin/python3 -I -m agentcake`.
+
+In your plan, list the commands that use `sudo`, and run none of them before the site owner approves it. You don't need
+them for your plan: `systemctl cat cake` and `--version` work without `sudo`, and you read the settings after the
+approval, in [Set the shop's pages](#set-the-shops-pages).
+
+If the server already runs an AgentCake from before this guide's version, upgrade it, with either option, only with a
+plan that says so: if your approved plan doesn't, send the site owner a new plan that does, with the Likely intent part
+that step 4 gives an upgrade, and wait for their approval. Then upgrade it as [Upgrading](SERVER.md#upgrading) says for
+the way it runs, come back here, and go on with your plan, [Set the shop's pages](#set-the-shops-pages) included, and
+then with steps 6 and 7.
 
 For the path option, follow the server steps in
 [A path of your own site (advanced)](SERVER.md#a-path-of-your-own-site-advanced) instead.
@@ -862,7 +884,7 @@ On an existing server, check these first:
 | Check | Command | What to do |
 |---|---|---|
 | Another web server | `curl` on ports 80 and 443 | Ask the site owner first |
-| AgentCake already running | `docker compose ls` | Ask the site owner first |
+| AgentCake already running | `docker compose ls` and `systemctl cat cake` | Ask the site owner first |
 | AgentCake's data volume, `agentcake-data` | `docker volume ls` | Ask the site owner first |
 | A release folder from before | `ls` | Ask the site owner first |
 
@@ -874,7 +896,8 @@ On an existing server, check these first:
    If curl reports "Connection refused", the firewall most likely allows the port. A timeout usually means that a
    firewall blocks it.
 3. To check for Docker, run `ssh <server> docker compose version`. If Docker is missing, install it with
-   [Docker's guide](https://docs.docker.com/engine/install/) for the server's Linux distribution.
+   [Docker's guide](https://docs.docker.com/engine/install/) for the server's Linux distribution. If AgentCake runs
+   with systemd on this server, it needs no Docker: skip this check.
 
 #### Add the DNS record
 
@@ -1279,6 +1302,7 @@ works out the likely intent of every session again with them, older sessions inc
 Run each command of this part on that AgentCake: on this computer as written, or on the server through
 `ssh <server>` in the `docker compose exec` form above, such as
 `ssh <server> docker compose -f agentcake-0.6.8/docker-compose.yml exec agentcake python3 -I -m agentcake config set shop_product_paths '/p/, /item/'`.
+With systemd, use the command that [Set up the server](#set-up-the-server) gives in its place.
 
 First, run `agentcake config get`. If it shows a value other than `""` for `shop_product_paths`, `shop_cart_paths`,
 `shop_checkout_paths` or `shop_order_paths`, the site owner already set the shop's pages: leave all four as they are.
@@ -1501,7 +1525,8 @@ record, and its command-line tool.
 ## Never
 
 - On a server, Docker's installation steps can use sudo.
-- On an existing server, ask the site owner before using `sudo` for Docker. On a new server, follow your approved plan.
+- On an existing server, ask the site owner before using `sudo` for Docker or for systemd. On a new server, follow your
+  approved plan.
 - Never register for the user, and never type their e-mail address anywhere.
 
 | Never | Instead |

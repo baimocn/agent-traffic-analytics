@@ -115,8 +115,8 @@ class InstallationGuardrails(unittest.TestCase):
                       "If the host key changed, stop and ask the site owner to verify it. For other errors, ask the site "
                       "owner to connect once from their own terminal.",
                       "On an existing server, ask the site owner before using `sudo` if the SSH user can't run `docker`.",
-                      "On an existing server, ask the site owner before using `sudo` for Docker. On a new server, follow "
-                      "your approved plan.",
+                      "On an existing server, ask the site owner before using `sudo` for Docker or for systemd. On a "
+                      "new server, follow your approved plan.",
                       "The only packages to install are the ones that setup prints.",
                       "`vercel env list --environment production --project PROJECT --scope TEAM`",
                       "For a personal project, omit `--scope TEAM` from both commands."):
