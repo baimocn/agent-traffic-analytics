@@ -37,11 +37,12 @@ BADGE = re.compile(r"\[!\[[^\]]*\]\(([^)\s]+)\)\]\(([^)\s]+)\)")  # [![alt](pict
 STATIC_BADGE = "https://img.shields.io/badge/"  # protocol: shields.io's badges drawn from the URL alone
 # The sites that feature AgentCake, in the order the READMEs thank them
 LISTING_SITE = "https://opensourcealternative.dev/"  # Open Source Alternative looks for a link to this very address
+LISTING_PAGE = f"{LISTING_SITE}tools/agent-traffic-analytics/"  # its page on AgentCake
 UPSTAR_WEEK = "https://upstar.dev/t/observability/week/2026-11-16"  # AgentCake ranked sixth in that topic
 CODROPS_PAGE = "https://tympanus.net/codrops/discover/agentcake/"
-FEATURED_ON = [LISTING_SITE, UPSTAR_WEEK, CODROPS_PAGE]
+FEATURED_ON = [LISTING_PAGE, UPSTAR_WEEK, CODROPS_PAGE]
 SITE_BADGES = [  # the badges under those links, (picture, link) each
-    (f"{LISTING_SITE}badges/listed.svg", LISTING_SITE),  # as that site gives it
+    (f"{LISTING_SITE}badges/listed.svg", LISTING_SITE),  # the READMEs' one link to that site's home page
     # in the look of Upstar's own small badge, which shows this week only; a past week's card is for the first five
     (f"{STATIC_BADGE}upstar-%236%20in%20Observability%20%C2%B7%20week%20of%20Nov%2016%2C%202026-0A8048"
      "?style=flat&labelColor=16191E", UPSTAR_WEEK),

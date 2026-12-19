@@ -203,7 +203,7 @@ Visit data goes only to your AgentCake installation. AgentCake sends no usage te
 
 Thanks to these sites for featuring AgentCake:
 
-- [Open Source Alternative](https://opensourcealternative.dev/)
+- [Open Source Alternative](https://opensourcealternative.dev/tools/agent-traffic-analytics/)
 - [Upstar](https://upstar.dev/t/observability/week/2026-11-16): #6 in Observability, week of Nov 16, 2026
 - [Codrops Discover](https://tympanus.net/codrops/discover/agentcake/)
 
