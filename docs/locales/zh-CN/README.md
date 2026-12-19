@@ -179,7 +179,7 @@ AgentCake 在你的电脑或服务器上根据四类线索判断谁在操作。
 
 感谢以下网站收录 AgentCake：
 
-- [Open Source Alternative](https://opensourcealternative.dev/)
+- [Open Source Alternative](https://opensourcealternative.dev/tools/agent-traffic-analytics/)
 - [Upstar](https://upstar.dev/t/observability/week/2026-11-16)：Observability 第 6 名，2026 年 11 月 16 日当周
 - [Codrops Discover](https://tympanus.net/codrops/discover/agentcake/)
 
