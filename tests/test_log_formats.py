@@ -140,6 +140,14 @@ class SampleFormats(unittest.TestCase):
                                      '"Bot \\"quoted\\" café\\\\x \\u0009"').headers["user-agent"], ua)
 
 
+    def test_a_request_line_method_that_is_a_token_with_a_hyphen_is_read(self):
+        # M-SEARCH (SSDP discovery) is a method a scanner sends and a server logs in %r/$request:
+        # a method is a token (RFC 9110), so its hyphen must not lose the method, target and protocol.
+        line = ('192.0.2.1 - - [12/Nov/2026:19:59:32 +0100] '
+                '"M-SEARCH /x HTTP/1.1" 200 123 "-" "Mozilla/5.0"')
+        record = log_formats.named("combined").parse(line)
+        self.assertEqual((record.method, record.target, record.protocol), ("M-SEARCH", "/x", "HTTP/1.1"))
+
     def test_a_json_header_written_as_one_string_is_read_as_its_value(self):
         """Caddy writes each header as a list of values; one written as a string is read, not taken as not sent."""
         line, _ = sample("caddy-json")[0]

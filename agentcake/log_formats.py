@@ -48,7 +48,7 @@ SHAPES = {"ip": r"[0-9A-Fa-f:.]+", "status": r"[0-9]{3}", "time_s": r"[0-9]+\.[0
           "time_clf": r"[0-9]{2}/[A-Za-z]{3}/[0-9]{4}:[0-9]{2}:[0-9]{2}:[0-9]{2} [+-][0-9]{4}",
           "time_clf_bracketed": r"\[([^\]]+)\]", "time_iso": r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?:Z|[+-][0-9:]+)",
           "path": r'[^?\s"]*', "query_marked": r'(?:\?[^\s"]*)?'}
-REQUEST_LINE = re.compile(r"([A-Za-z]+) (\S+)(?: (HTTP/[0-9.]+))?")
+REQUEST_LINE = re.compile(r"([!#$%&'*+\-.^_`|~0-9A-Za-z]+) (\S+)(?: (HTTP/[0-9.]+))?")  # protocol: method = token (RFC 9110 9.1, tchar in 5.6.2: M-SEARCH, not letters only)
 ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|(.))", re.S)
 ESCAPED_CHARACTERS = {'"': b'"', "\\": b"\\", "/": b"/", "n": b"\n", "r": b"\r", "t": b"\t", "b": b"\b", "f": b"\f",
                       "v": b"\v"}  # nginx escape=json and Apache's ap_escape_logitem
