@@ -3,6 +3,15 @@
 Every release of AgentCake, newest first. Each release's files and their `SHA256SUMS` are on
 [GitHub Releases](https://github.com/tartini-ai/agent-traffic-analytics/releases).
 
+## 0.6.9 (unreleased)
+
+### Documentation
+
+- [`INSTALL.md`](INSTALL.md), the guide that coding agents follow, now covers a server where AgentCake already runs with
+  systemd. Before, the guide looked for AgentCake on a server with Docker's commands only, and said to install Docker on
+  a server without it. Only [Upgrading](SERVER.md#upgrading) had the steps for systemd. Now the guide has the agent look
+  for both setups, and upgrade AgentCake the way it runs. With systemd, it leaves Docker out.
+
 ## 0.6.8
 
 ### The page script on your website

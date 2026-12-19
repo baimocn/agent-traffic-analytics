@@ -284,13 +284,12 @@ class UpgradesComeBack(unittest.TestCase):
         option leaves for SERVER.md's own steps, so that both options read it: a plan that says so, SERVER.md's
         Upgrading, and back to the rest of its plan."""
         server = flat(part(self.install, "Set up the server"))
-        paragraph = ("If the server already runs an AgentCake from before this guide's version, as the name of the "
-                     "release folder that `docker compose ls` shows can tell, upgrade it, with either option, only "
-                     "with a plan that says so: if your approved plan doesn't, send the site owner a new plan that "
-                     "does, with the Likely intent part that step 4 gives an upgrade, and wait for their approval. "
-                     "Then upgrade it as [Upgrading](SERVER.md#upgrading) says, "
-                     f"come back here, and go on with your plan, [{SET_PART}]({ANCHOR}) included, and then with steps "
-                     "6 and 7.")
+        paragraph = ("If the server already runs an AgentCake from before this guide's version, upgrade it, with "
+                     "either option, only with a plan that says so: if your approved plan doesn't, send the site "
+                     "owner a new plan that does, with the Likely intent part that step 4 gives an upgrade, and wait "
+                     "for their approval. Then upgrade it as [Upgrading](SERVER.md#upgrading) says for the way it "
+                     f"runs, come back here, and go on with your plan, [{SET_PART}]({ANCHOR}) included, and then with "
+                     "steps 6 and 7.")
         self.assertIn(paragraph, server)
         self.assertLess(server.index(paragraph), server.index("For the path option, follow the server steps in"))
 

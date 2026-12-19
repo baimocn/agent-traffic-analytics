@@ -96,7 +96,8 @@ class InstallTrials(unittest.TestCase):
                       "keep the CloudFront invalidation, or whether to add the server middleware, unless this guide "
                       "tells you to ask, as it does before you use `sudo` for Docker on an existing server.", defaults)
         never = " ".join(section(self.install, "Never").split())
-        self.assertIn("On an existing server, ask the site owner before using `sudo` for Docker.", never)
+        self.assertIn("On an existing server, ask the site owner before using `sudo` for Docker or for systemd.",
+                      never)
         opening = " ".join(section(self.install, "Step 5. Install").split("\n### ", 1)[0].split())
         self.assertTrue(opening.startswith(
             f"**{APPROVED_PLAN_RULE}** If the site owner asks for only part of your plan, such as the part on this "
